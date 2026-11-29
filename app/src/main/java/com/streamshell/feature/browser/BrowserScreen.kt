@@ -1823,36 +1823,40 @@ private fun androidx.compose.foundation.layout.BoxScope.TabSlot(
         // left a white band above the black player. Until the video plays, the app covers that strip in the
         // player's black; it fades away as soon as playback starts (at the latest after 8 s).
         if (!isMini && isActive && !chrome.inPip && state.onYouTube && com.streamshell.core.sponsor.SponsorBlockApi.videoIdOf(state.currentUrl) != null) {
-            var loadingBand by remember(state.currentUrl) { mutableStateOf(true) }
+            // 0.7.6: two halves. The player's part goes when THIS video plays (the app confirmed its ID — "playing" alone or a
+            // picture at the top edge could still be the previous video: the screen sometimes vanished at once). The part
+            // below stays until YouTube has drawn title, channel and the next videos (the video used to appear over an
+            // empty page for 2–3 s, log 2026-11-29), at the latest after [LOADING_BAND_MAX_MS].
+            var loadingTop by remember(state.currentUrl) { mutableStateOf(true) }
+            var loadingRest by remember(state.currentUrl) { mutableStateOf(true) }
             androidx.compose.runtime.LaunchedEffect(state.currentUrl) {
                 kotlinx.coroutines.delay(LOADING_BAND_MAX_MS)
-                loadingBand = false
+                loadingTop = false
+                loadingRest = false
             }
-            // Gone when the video plays AND either its picture starts at the top edge (YouTube has moved the player up), or
-            // the app has confirmed that THIS video plays in the player ("playing" alone can still be the previous video
-            // for a moment). 0.5.5: live streams and videos that are not 16:9 never start at the top edge — the band then
-            // stayed until its fallback (8 s, now 3 s).
-            val atTop = video != null && video.top <= 4f
             val pageVideo = com.streamshell.core.sponsor.SponsorBlockApi.videoIdOf(state.currentUrl)
             val confirmed = state.player.readyVideoId.isNotEmpty() && state.player.readyVideoId == pageVideo
-            androidx.compose.runtime.LaunchedEffect(state.currentUrl, state.media, atTop, confirmed) {
-                if (state.media == com.streamshell.core.media.MediaState.PLAYING && (atTop || confirmed)) {
+            val drawn = confirmed && state.player.pageReadyVideoId == pageVideo
+            androidx.compose.runtime.LaunchedEffect(state.currentUrl, state.media, confirmed) {
+                if (state.media == com.streamshell.core.media.MediaState.PLAYING && confirmed) {
                     kotlinx.coroutines.delay(300)
-                    loadingBand = false
+                    loadingTop = false
                 }
             }
-            val bandAlpha by androidx.compose.animation.core.animateFloatAsState(if (loadingBand) 1f else 0f, androidx.compose.animation.core.tween(180), label = "band")
-            if (bandAlpha > 0f) {
+            androidx.compose.runtime.LaunchedEffect(state.currentUrl, drawn) {
+                if (drawn) loadingRest = false
+            }
+            val topAlpha by androidx.compose.animation.core.animateFloatAsState(if (loadingTop) 1f else 0f, androidx.compose.animation.core.tween(180), label = "band")
+            val restAlpha by androidx.compose.animation.core.animateFloatAsState(if (loadingRest) 1f else 0f, androidx.compose.animation.core.tween(220), label = "band-rest")
+            if (topAlpha > 0f || restAlpha > 0f) {
                 // 0.6.4: one calm loading screen instead of a picture over a white page (screenshots of 2026-11-02): the
                 // video's picture in the player's 16:9 place with a loading ring, and below it placeholders for title,
-                // channel and the next videos in the page's own colour — all fading out together once the video plays.
+                // channel and the next videos in the page's own colour.
                 val bg = state.page.background?.let { Color(it) } ?: siteBarColors().background
-                androidx.compose.foundation.layout.BoxWithConstraints(
-                    Modifier.fillMaxSize().graphicsLayer { alpha = bandAlpha }.background(bg).testTag("youtube-loading-band")
-                ) {
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().testTag("youtube-loading-band")) {
                     val playerHeight = maxWidth * 9f / 16f
                     Column(Modifier.fillMaxSize()) {
-                        Box(Modifier.fillMaxWidth().height(playerHeight).background(Color.Black)) {
+                        Box(Modifier.fillMaxWidth().height(playerHeight).graphicsLayer { alpha = topAlpha }.background(Color.Black)) {
                             val url = state.currentUrl
                             if (url != null && com.streamshell.core.browser.PageKind.of(url) == "video") {
                                 VideoThumb(url, Modifier.fillMaxSize().testTag("youtube-loading-thumb"), rounded = false, fill = true)
@@ -1864,7 +1868,9 @@ private fun androidx.compose.foundation.layout.BoxScope.TabSlot(
                                 trackColor = Color.White.copy(alpha = 0.25f)
                             )
                         }
-                        LoadingPagePlaceholder()
+                        Box(Modifier.fillMaxWidth().weight(1f).graphicsLayer { alpha = restAlpha }.background(bg).testTag("youtube-loading-rest")) {
+                            LoadingPagePlaceholder()
+                        }
                     }
                 }
             }
@@ -2410,8 +2416,8 @@ private fun PlayerActionGrid(state: BrowserUiState, actions: BrowserActions, onD
     }
 }
 
-/** Longest the black loading band stays over a YouTube video page (fallback; it normally goes when the video plays). */
-private const val LOADING_BAND_MAX_MS = 3000L
+/** Longest the loading screen stays over a YouTube video page (fallback; it normally goes when the video plays and its page is drawn). */
+private const val LOADING_BAND_MAX_MS = 4500L
 
 /**
  * Observes a sideways swipe that starts over the music player (its video/picture, else the top square of the page) and

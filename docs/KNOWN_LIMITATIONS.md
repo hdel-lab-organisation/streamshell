@@ -53,6 +53,25 @@ Status words: **untested on device** (implemented, not verified), **engine limit
 - Android may still discard a background WebView under memory pressure; then the instance reloads when you return. The app cannot prevent that.
 - Not yet tested on a device.
 
+## 0.7.6 (2026-11-29) — **untested on a device** — fixes from the log and report of 2026-11-29
+
+- Ended video out of place with a black area: the fullscreen settle check of 0.7.3 also ran after the video had ended
+  (YouTube moves the picture for its end screen on purpose — always "-354 px", 18:49:46, 18:51:17–20) and reset
+  YouTube's own translates. Now it runs only while the video plays, never touches translates (only scroll positions
+  inside the fullscreen view) and logs the offset before and after. After fullscreen ends the page lays out its player
+  again (a resize event). Trace: "ended: picture N px from the player top, H of P px high" at every end. Cause
+  inferred from the log; if it happens without fullscreen, that line will show it.
+- Live chat under the video came after the first recommended video: YouTube's newer tiles (yt-lockup-view-model,
+  Shorts) were not known as recommendations, so the card went one block too far down. Now right under the description.
+- Media controls (Android 13+, built from the session in five places): video −10 s · play · +10 s · next video · exit;
+  YouTube Music previous · play · next · −10 s · exit. Before, one place stayed empty and the row looked off-centre.
+  Headset / car next / previous buttons go through the session's media button handler (a video's session no longer
+  offers previous / next as slots). Android 8–12 keep the notification's own buttons.
+- Loading screen in two halves: the player's half goes when THIS video plays (the ready state of a video opened again
+  or the previous video's picture at the top no longer end it at once); the half below stays until YouTube has drawn
+  the page under the player (checked every 0.2 s, at most 4 s; log "page under the player ready N ms after the
+  video"). Fallback for all of it 4.5 s (was 3 s).
+
 ## 0.7.5 (2026-11-25) — **untested on a device** — fixes from the log of 2026-11-25 17:51
 
 - Background playback from fullscreen: leaving the app while a fullscreen video played ended it — 41 ms later YouTube

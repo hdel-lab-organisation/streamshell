@@ -73,7 +73,25 @@ class PlaybackService : Service() {
                 // Android 13+ builds the media controls from the session, not from the notification's buttons: the X
                 // ("Exit") must be a custom action of the session to appear there (0.7.1).
                 override fun onCustomAction(action: String, extras: android.os.Bundle?) {
-                    if (action == ACTION_EXIT) exitApp()
+                    when (action) {
+                        ACTION_EXIT -> exitApp()
+                        ACTION_REWIND -> MediaBridge.controls?.seekBy(-MediaBridge.seekSeconds)
+                        ACTION_FORWARD -> MediaBridge.controls?.seekBy(MediaBridge.seekSeconds)
+                        ACTION_NEXT -> MediaBridge.controls?.track(true)
+                    }
+                }
+
+                // 0.7.6: a video's controls have no previous / next slots (−10 s / +10 s sit there), so the session does not
+                // offer them — headset and car buttons for next / previous still work through here.
+                override fun onMediaButtonEvent(mediaButtonIntent: Intent): Boolean {
+                    val key = androidx.core.content.IntentCompat.getParcelableExtra(mediaButtonIntent, Intent.EXTRA_KEY_EVENT, android.view.KeyEvent::class.java)
+                    val next = when (key?.takeIf { it.action == android.view.KeyEvent.ACTION_DOWN }?.keyCode) {
+                        android.view.KeyEvent.KEYCODE_MEDIA_NEXT -> true
+                        android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS -> false
+                        else -> null
+                    }
+                    next?.let { MediaBridge.controls?.track(it) }
+                    return next != null || super.onMediaButtonEvent(mediaButtonIntent)
                 }
             })
             isActive = true
@@ -128,16 +146,26 @@ class PlaybackService : Service() {
 
     private fun refresh() {
         val playing = MediaBridge.state == MediaState.PLAYING
-        session.setPlaybackState(
-            PlaybackState.Builder()
-                .setActions(
-                    PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_STOP or
-                        PlaybackState.ACTION_REWIND or PlaybackState.ACTION_FAST_FORWARD or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_SKIP_TO_NEXT
-                )
-                .setState(if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f)
-                .addCustomAction(PlaybackState.CustomAction.Builder(ACTION_EXIT, "Exit", R.drawable.ic_notif_close).build())
-                .build()
-        )
+        // 0.7.6: Android 13+ draws the controls from the session in five places — [left] [play] [right] [4] [5]. Custom
+        // actions fill the places in order, the left and right ones too when the session offers no previous / next.
+        // Before, one place stayed empty and the row looked off-centre (2026-11-29).
+        val layout = MediaLayout.of(music = com.streamshell.core.browser.MusicSite.playerVideoId(MediaBridge.pageUrl) != null)
+        val step = MediaBridge.seekSeconds
+        val base = PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_STOP or
+            PlaybackState.ACTION_REWIND or PlaybackState.ACTION_FAST_FORWARD
+        val state = PlaybackState.Builder()
+            .setActions(if (layout.trackSlots) base or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_SKIP_TO_NEXT else base)
+            .setState(if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f)
+        layout.custom.forEach { a ->
+            val (label, icon) = when (a) {
+                ACTION_REWIND -> "Back $step seconds" to if (step == SEEK_SECONDS) R.drawable.ic_notif_replay10 else R.drawable.ic_notif_rewind
+                ACTION_FORWARD -> "Forward $step seconds" to if (step == SEEK_SECONDS) R.drawable.ic_notif_forward10 else R.drawable.ic_notif_fastforward
+                ACTION_NEXT -> "Next video" to R.drawable.ic_notif_next
+                else -> "Exit" to R.drawable.ic_notif_close
+            }
+            state.addCustomAction(PlaybackState.CustomAction.Builder(a, label, icon).build())
+        }
+        session.setPlaybackState(state.build())
         loadThumbnail()
         session.setMetadata(
             MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, MediaBridge.title.ifBlank { "StreamShell" })
@@ -259,6 +287,7 @@ class PlaybackService : Service() {
         const val ACTION_REWIND = "com.streamshell.media.REWIND"
         const val ACTION_FORWARD = "com.streamshell.media.FORWARD"
         const val ACTION_EXIT = "com.streamshell.media.EXIT"
+        const val ACTION_NEXT = "com.streamshell.media.NEXT"
         const val SEEK_SECONDS = 10
 
         @Volatile var running = false
@@ -314,6 +343,20 @@ internal object Thumbnails {
             android.graphics.Bitmap.createBitmap(bmp, 0, (bmp.height - h) / 2, bmp.width, h)
         } finally {
             c.disconnect()
+        }
+    }
+}
+
+/**
+ * The media controls Android 13+ draws from the session (0.7.6): five places, all filled.
+ * Video: −10 s · play · +10 s · next video · exit. YouTube Music: previous · play · next · −10 s · exit.
+ */
+data class MediaLayout(val trackSlots: Boolean, val custom: List<String>) {
+    companion object {
+        fun of(music: Boolean): MediaLayout = if (music) {
+            MediaLayout(trackSlots = true, custom = listOf(PlaybackService.ACTION_REWIND, PlaybackService.ACTION_EXIT))
+        } else {
+            MediaLayout(trackSlots = false, custom = listOf(PlaybackService.ACTION_REWIND, PlaybackService.ACTION_FORWARD, PlaybackService.ACTION_NEXT, PlaybackService.ACTION_EXIT))
         }
     }
 }

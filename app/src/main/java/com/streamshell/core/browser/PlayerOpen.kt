@@ -23,6 +23,10 @@ object PlayerOpen {
     /** App start (0.7.5): a video opened within this time after the app started is a cold start. */
     const val COLD_START_MS = 6000L
 
+    /** Loading screen's lower half: waits this long at most for YouTube's page under the player, checked this often (0.7.6). */
+    const val PAGE_READY_MAX_MS = 4000L
+    const val PAGE_READY_POLL_MS = 200L
+
     /** On a cold start with a video, the feed waits at most this long for it (0.7.5). */
     const val FEED_HOLD_MS = 5000L
 

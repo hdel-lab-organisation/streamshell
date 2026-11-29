@@ -50,20 +50,32 @@ box.getBoundingClientRect = () => ({ top: 240, bottom: 704, height: 464 });
 w.dispatchEvent(new w.MessageEvent('message', { data: 'ss-chat-touch', origin: 'https://www.youtube.com' }));
 check('page: card already on screen: nothing moves', scrolls.length === 1);
 
-// 3. Fullscreen settle: picture moved up by a leftover translate.
-function fs3(offset, full = true) {
-  const dm = new JSDOM('<html><body><div id="fs"><div id="wrap" style="transform: translateY(' + offset + 'px)"><video id="v"></video></div></div></body></html>', { url: 'https://m.youtube.com/watch?v=dQw4w9WgXcQ', runScripts: 'outside-only', pretendToBeVisual: true });
+// 3. Fullscreen settle (0.7.6 rules): a scroll inside the fullscreen view is put back; YouTube's translates are left
+// alone; nothing is touched when the video does not play (its end screen moves the picture on purpose).
+function fs3(offset, opts = {}) {
+  const full = opts.full !== false;
+  const dm = new JSDOM('<html><body><div id="fs"><div id="wrap" style="transform: translateY(' + (opts.translate || 0) + 'px)"><video id="v"></video></div></div></body></html>', { url: 'https://m.youtube.com/watch?v=dQw4w9WgXcQ', runScripts: 'outside-only', pretendToBeVisual: true });
   const ww = dm.window, dd = ww.document;
-  const fsEl = dd.getElementById('fs'), wrap = dd.getElementById('wrap');
+  const fsEl = dd.getElementById('fs'), wrap = dd.getElementById('wrap'), v = dd.getElementById('v');
   Object.defineProperty(dd, 'fullscreenElement', { value: full ? fsEl : null });
+  let scroll = -offset;
+  Object.defineProperty(wrap, 'scrollTop', { get: () => scroll, set: x => { scroll = x; }, configurable: true });
+  Object.defineProperty(v, 'paused', { value: !!opts.paused });
+  Object.defineProperty(v, 'ended', { value: !!opts.ended });
+  Object.defineProperty(v, 'readyState', { value: 4 });
+  Object.defineProperty(v, 'videoWidth', { value: 1920 });
   fsEl.getBoundingClientRect = () => ({ top: 0, height: 400 });
-  dd.getElementById('v').getBoundingClientRect = () => { const m = /translateY\((-?\d+)px\)/.exec(wrap.style.transform || ''); return { top: 50 + (m ? +m[1] : 0), height: 300 }; };
-  return { r: ww.eval(settle), wrap };
+  v.getBoundingClientRect = () => { const m = /translateY\((-?\d+)px\)/.exec(wrap.style.transform || ''); return { top: 50 - scroll + (m ? +m[1] : 0), height: 300 }; };
+  return { r: ww.eval(settle), wrap, scroll: () => scroll };
 }
 check('settle: in place = ok', fs3(0).r === 'ok');
 const moved = fs3(-36);
-check('settle: moved picture put back and reported', moved.r === 'moved|-36|0' && moved.wrap.style.transform === '');
-check('settle: not fullscreen = none', fs3(-36, false).r === 'none');
+check('settle: scrolled picture put back and reported', moved.r === 'moved|-36|0' && moved.scroll() === 0);
+const tr = fs3(0, { translate: -354 });
+check("settle: YouTube's translate left alone", tr.r === 'moved|-354|-354' && tr.wrap.style.transform === 'translateY(-354px)');
+check('settle: ended video = none (end screen)', fs3(0, { translate: -354, ended: true }).r === 'none');
+check('settle: paused video = none', fs3(-36, { paused: true }).r === 'none');
+check('settle: not fullscreen = none', fs3(-36, { full: false }).r === 'none');
 
 if (failures) { console.log(failures + " failed"); process.exit(1); }
 process.exit(0);

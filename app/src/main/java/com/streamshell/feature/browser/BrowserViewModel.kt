@@ -180,7 +180,9 @@ data class PlayerExtras(
     val position: Double = 0.0,
     val duration: Double = 0.0,
     /** The video the app has confirmed playing in the player (its ID; "" = none yet) — ends the loading band. */
-    val readyVideoId: String = ""
+    val readyVideoId: String = "",
+    /** The video whose page under the player YouTube has drawn (0.7.6) — ends the loading screen's lower half. */
+    val pageReadyVideoId: String = ""
 ) {
     val progress: Float get() = if (duration > 0) (position / duration).toFloat().coerceIn(0f, 1f) else 0f
 }
@@ -400,6 +402,12 @@ class BrowserViewModel @Inject constructor(
                 .collect {
                     appLog(if (it) "fullscreen on" else "fullscreen off")
                     if (it) checkFullscreenRestart()
+                    // 0.7.6: the page works out its player's size again (an ended video stayed out of place, log 2026-11-29).
+                    if (!it) {
+                        val tab = mediaTabId
+                        delay(com.streamshell.core.media.MediaPolicy.RELAYOUT_DELAY_MS)
+                        engine.run(tab, com.streamshell.core.media.MediaScripts.RELAYOUT)
+                    }
                 }
         }
         // One page plays at a time: the mini player's video, else the current page (feed previews in other tabs are paused).
@@ -607,7 +615,9 @@ class BrowserViewModel @Inject constructor(
         val tab = mediaTabId
         viewModelScope.launch {
             delay(FULLSCREEN_SETTLE_DELAY_MS)
-            engine.settleFullscreen(tab) { moved -> if (moved != null) appLog("fullscreen: picture was $moved px out of place after a swipe, put back") }
+            engine.settleFullscreen(tab) { moved ->
+                if (moved != null) appLog("fullscreen: picture was ${moved.first} px out of place after a swipe, now ${moved.second} px")
+            }
         }
     }
 
@@ -1209,6 +1219,30 @@ class BrowserViewModel @Inject constructor(
         }
     }
 
+    private var pageReadyJob: kotlinx.coroutines.Job? = null
+
+    /** Waits until YouTube has drawn the page under the player for [vid], at most [com.streamshell.core.browser.PlayerOpen.PAGE_READY_MAX_MS] (0.7.6). */
+    private fun watchPageReady(tab: Long, vid: String) {
+        pageReadyJob?.cancel()
+        if (vid.isEmpty()) return
+        pageReadyJob = viewModelScope.launch {
+            val start = android.os.SystemClock.uptimeMillis()
+            var ready = false
+            while (android.os.SystemClock.uptimeMillis() - start < com.streamshell.core.browser.PlayerOpen.PAGE_READY_MAX_MS) {
+                val r = kotlinx.coroutines.CompletableDeferred<String?>()
+                engine.run(tab, com.streamshell.core.media.MediaScripts.watchReady(vid)) { r.complete(it) }
+                if (kotlinx.coroutines.withTimeoutOrNull(1000) { r.await() }?.contains("ready") == true) {
+                    ready = true
+                    break
+                }
+                delay(com.streamshell.core.browser.PlayerOpen.PAGE_READY_POLL_MS)
+            }
+            val ms = android.os.SystemClock.uptimeMillis() - start
+            appLog(if (ready) "page under the player ready $ms ms after the video" else "page under the player not drawn after $ms ms, loading screen off")
+            player.update { if (it.readyVideoId == vid) it.copy(pageReadyVideoId = vid) else it }
+        }
+    }
+
     /** A new video started in [tab]: channel (speed per channel, watch time), captions; repeat starts off. */
     private fun onNewVideo(tab: Long, st: AppSettings) {
         // YouTube reuses its video element: a repeat set for the previous video would carry over to this one.
@@ -1218,7 +1252,8 @@ class BrowserViewModel @Inject constructor(
         player.update { PlayerExtras(readyVideoId = vid) }
         val yt = com.streamshell.core.browser.YouTubeSite.isYouTube(UrlHosts.hostOf(mediaUrl()))
         if (!yt) return
-        appLog("player ready: $vid (loading band off)")
+        appLog("player ready: $vid (loading picture off)")
+        watchPageReady(tab, vid)
         releaseFeed("the video plays")
         readyAt = System.currentTimeMillis() to tab
         // Only a recent tap counts; an older one belongs to an open that never played in this tab (0.7.1).
@@ -1879,6 +1914,8 @@ class BrowserViewModel @Inject constructor(
             appLog("open video: $vid was just closed with X, not opened again")
             return
         }
+// 0.7.6: the same video opened again must not end the loading screen at once (its ID was still "ready").
+        player.update { it.copy(readyVideoId = "", pageReadyVideoId = "") }
         engine.pauseMedia(tabId)
         val existing = TabsReducer.playerTabOf(s, tabId)
         val pid = existing?.id ?: run {

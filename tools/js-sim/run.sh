@@ -16,3 +16,4 @@ node tools/js-sim/media062.js app/build/js-sim/ms-capture.js app/build/js-sim/ms
 node tools/js-sim/release073.js app/build/js-sim/live.js app/build/js-sim/settle.js
 node tools/js-sim/release074.js app/build/js-sim/playerlinks.js app/build/js-sim/barswitch.js app/build/js-sim/extras.js app/build/js-sim/extras-trace.js app/build/js-sim/ads.js
 node tools/js-sim/release075.js app/build/js-sim/extras.js app/build/js-sim/extras-trace.js
+node tools/js-sim/release076.js app/build/js-sim/live.js app/build/js-sim/watchready.js

@@ -276,3 +276,8 @@ Nothing here has been run on a device yet: the build machine has no emulator (no
 | 273 | Fullscreen video playing, background playback on: Home (PiP off) and screen off | Sound goes on; log "background: fullscreen ended so the video keeps playing", frames lines go on |
 | 274 | Open a video from a notification with the app closed | Video starts in about 1 s; log "start: the feed … waits" then "loads now (the video plays)" |
 | 275 | Trace on: mini player for a few seconds | No "page empty" line; YouTube's shelves show "inner scroll …" |
+| 276 | Let a video end, in fullscreen and in the normal view, then leave fullscreen | Picture stays in its place, no black area; no "picture was … out of place" after the end; trace "ended: picture …" |
+| 277 | Live stream with chat on the phone | Chat card right under the description, recommendations below it |
+| 278 | Notification / lock screen controls while a video plays (Android 13+) | −10 s · play · +10 s · next · ✕, evenly spread; on YouTube Music ⏮ · play · ⏭ · −10 s · ✕ |
+| 279 | Headset / car "next" during a video | Next video |
+| 280 | Open several videos (also the same one twice) | Loading screen every time; picture appears when the video plays, the page below appears at once when drawn |

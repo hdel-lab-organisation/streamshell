@@ -217,6 +217,9 @@ window.addEventListener('scroll',function(e){if(!cfg().trace)return;var n=Date.n
 // 0.7.5: scrolls of an element inside the page (YouTube's own rotating shelves) are "inner scroll", not page scrolls.
 if(!e||e.target===document||e.target===document.documentElement||e.target===document.body||e.target===window)scr.page=true;clearTimeout(scr.h);
 scr.h=setTimeout(function(){if(scr){var dy=Math.round((window.scrollY||0)-scr.y);tlog((dy===0&&!scr.page?'inner scroll in ':'scroll '+dy+' px in ')+(scr.e-scr.t)+' ms');}scr=null;},300);},{passive:true,capture:true});
+// 0.7.6: at the end, where the picture sits in its player (an ended video stayed out of place with a black area, 2026-11-29).
+document.addEventListener('ended',function(e){var v=e.target;if(!v||v.tagName!=='VIDEO'||!cfg().trace)return;var p=v.closest('.html5-video-player')||v.parentElement;if(!p)return;
+var r=v.getBoundingClientRect(),q=p.getBoundingClientRect();tlog('ended: picture '+Math.round(r.top-q.top)+' px from the player top, '+Math.round(r.height)+' of '+Math.round(q.height)+' px high'+(document.fullscreenElement?' (fullscreen)':''));},true);
 document.addEventListener('waiting',function(e){var v=e.target;if(!v||v.tagName!=='VIDEO')return;if(v.ended||(isFinite(v.duration)&&v.duration-v.currentTime<0.5)){wAt=0;return;}wAt=Date.now();wSeek=!!v.seeking;},true);
 document.addEventListener('pause',function(e){if(e.target&&e.target.tagName==='VIDEO'&&!e.target.seeking)wAt=0;},true);
 document.addEventListener('seeking',function(e){if(e.target&&e.target.tagName==='VIDEO'&&wAt)wSeek=true;},true);

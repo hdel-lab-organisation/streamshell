@@ -550,31 +550,35 @@ class BrowserUiTest {
         assertEquals(listOf(true, false), seeks)
     }
 
-    @Test fun loadingYouTubeVideoGetsABlackBandUntilItPlays() {
+    @Test fun loadingScreenStaysUntilTheVideoPlaysAndItsPageIsDrawn() {
+        // 0.7.6: the player's half goes when THIS video plays, the half below when YouTube has drawn the page under it.
         val st = ytState("https://m.youtube.com/watch?v=dQw4w9WgXcQ")
         var media by androidx.compose.runtime.mutableStateOf(com.streamshell.core.media.MediaState.NONE)
-        rule.setContent { Host(st.copy(media = media), chrome = BrowserChrome(pipSupported = true, pipVideo = com.streamshell.core.media.VideoRect(0f, 0f, 411f, 231f))) }
+        var player by androidx.compose.runtime.mutableStateOf(com.streamshell.feature.browser.PlayerExtras())
+        rule.setContent { Host(st.copy(media = media, player = player), chrome = BrowserChrome(pipSupported = true, pipVideo = com.streamshell.core.media.VideoRect(0f, 0f, 411f, 231f))) }
         rule.onNodeWithTag("youtube-loading-band").assertExists()
-        media = com.streamshell.core.media.MediaState.PLAYING
-        rule.waitForIdle() // recompose with "playing" first
-        rule.mainClock.advanceTimeBy(1000) // then 300 ms + the fade (well before the 3 s fallback)
+        media = com.streamshell.core.media.MediaState.PLAYING // "playing" and a picture at the top: may still be the previous video
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(1000)
+        rule.onNodeWithTag("youtube-loading-band").assertExists()
+        player = com.streamshell.feature.browser.PlayerExtras(readyVideoId = "dQw4w9WgXcQ") // this video plays
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(1000)
+        rule.onNodeWithTag("youtube-loading-rest").assertExists() // the page under it is not drawn yet
+        player = com.streamshell.feature.browser.PlayerExtras(readyVideoId = "dQw4w9WgXcQ", pageReadyVideoId = "dQw4w9WgXcQ")
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(1000)
         rule.waitForIdle()
         assertEquals(0, rule.onAllNodesWithTag("youtube-loading-band").fetchSemanticsNodes().size)
     }
 
-    @Test fun loadingBandGoesWhenTheVideoIsConfirmedEvenIfItsPictureIsNotAtTheTop() {
-        // 0.5.5: a live stream / non-16:9 video whose picture starts lower in the player kept the band for 8 s.
+    @Test fun loadingScreenIgnoresTheReadyStateOfAnotherVideo() {
         val st = ytState("https://m.youtube.com/watch?v=dQw4w9WgXcQ").copy(media = com.streamshell.core.media.MediaState.PLAYING)
-        var player by androidx.compose.runtime.mutableStateOf(com.streamshell.feature.browser.PlayerExtras())
-        rule.setContent { Host(st.copy(player = player), chrome = BrowserChrome(pipSupported = true, pipVideo = com.streamshell.core.media.VideoRect(0f, 60f, 411f, 231f))) }
+        val other = com.streamshell.feature.browser.PlayerExtras(readyVideoId = "aaaaaaaaaaa", pageReadyVideoId = "aaaaaaaaaaa")
+        rule.setContent { Host(st.copy(player = other)) }
         rule.waitForIdle()
-        rule.mainClock.advanceTimeBy(1000)
-        rule.onNodeWithTag("youtube-loading-band").assertExists() // playing, but not this video confirmed and not at the top
-        player = com.streamshell.feature.browser.PlayerExtras(readyVideoId = "dQw4w9WgXcQ")
-        rule.waitForIdle()
-        rule.mainClock.advanceTimeBy(1000)
-        rule.waitForIdle()
-        assertEquals(0, rule.onAllNodesWithTag("youtube-loading-band").fetchSemanticsNodes().size)
+        rule.mainClock.advanceTimeBy(1500)
+        rule.onNodeWithTag("youtube-loading-band").assertExists()
     }
 
     @Test fun loadingVideoShowsItsPictureInsteadOfBlack() {
@@ -582,12 +586,12 @@ class BrowserUiTest {
         rule.onNodeWithTag("youtube-loading-thumb").assertExists()
     }
 
-    @Test fun loadingBandFallbackIsThreeSeconds() {
+    @Test fun loadingScreenFallbackIsFourAndAHalfSeconds() {
         val st = ytState("https://m.youtube.com/watch?v=dQw4w9WgXcQ")
         rule.setContent { Host(st) }
-        rule.mainClock.advanceTimeBy(2000)
+        rule.mainClock.advanceTimeBy(4000)
         rule.onNodeWithTag("youtube-loading-band").assertExists()
-        rule.mainClock.advanceTimeBy(1600)
+        rule.mainClock.advanceTimeBy(800)
         rule.waitForIdle()
         assertEquals(0, rule.onAllNodesWithTag("youtube-loading-band").fetchSemanticsNodes().size)
     }

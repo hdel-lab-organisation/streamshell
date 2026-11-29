@@ -64,21 +64,44 @@ object MediaScripts {
     /**
      * Fullscreen, after a brightness / volume swipe (0.7.3): is the picture still centred in the fullscreen view? If it is
      * more than [SETTLE_TOLERANCE_PX] CSS px off (YouTube's own swipe-up of the player stopped half way, log 2026-11-22),
-     * scroll positions inside the fullscreen view go back to 0 (the page's own scroll is left alone) and, if that is not enough, a leftover translate on its containers is removed.
-     * Returns "ok", "none" or "moved|<px before>|<px after>".
+     * scroll positions inside the fullscreen view go back to 0 (the page's own scroll is left alone).
+     * 0.7.6: only while the video plays — at its end YouTube moves the picture on purpose for its end screen (always
+     * "-354 px", log 2026-11-29 18:49:46, 18:51:17); and YouTube's own translates are never touched any more (resetting
+     * them left the picture out of place with a black area after the end). Returns "ok", "none" or
+     * "moved|<px before>|<px after>".
      */
     const val FULLSCREEN_SETTLE = "(function(){var f=document.fullscreenElement||document.webkitFullscreenElement;if(!f)return 'none';" +
         "var v=f.querySelector('video')||document.querySelector('.html5-video-player video');if(!v)return 'none';" +
+        "if(v.ended||v.paused||v.readyState<2||!v.videoWidth)return 'none';" +
         "function off(){var r=v.getBoundingClientRect(),fr=f.getBoundingClientRect();return Math.round(r.top-(fr.top+(fr.height-r.height)/2));}" +
         "var o=off();if(Math.abs(o)<=$SETTLE_TOLERANCE_PX)return 'ok';" +
         "var e=v;while(e&&e!==f.parentElement){if(e.scrollTop)e.scrollTop=0;e=e.parentElement;}" +
-        "if(Math.abs(off())>$SETTLE_TOLERANCE_PX){e=v.parentElement;while(e&&e!==f.parentElement){if(e.style&&/translate/.test(e.style.transform||''))e.style.transform='';e=e.parentElement;}}" +
         "return 'moved|'+o+'|'+off();})()"
 
-    /** [FULLSCREEN_SETTLE]'s result: the offset found (CSS px), or null when the picture was in place. */
-    fun parseSettle(result: String?): Int? {
-        val p = result?.trim()?.trim('"')?.split('|') ?: return null
-        return if (p.size == 3 && p[0] == "moved") p[1].toIntOrNull() else null
+    /**
+     * Is YouTube's page under the player drawn for video [vid] (0.7.6)? "ready" when the page is on that video and the
+     * point 40 px under the player is something of the watch page (not just its background), else "empty". The loading
+     * screen's lower half stays until then — the video already played while title, channel and the next videos were
+     * still missing for 2–3 s (log 2026-11-29 18:48:15–17).
+     */
+    fun watchReady(vid: String): String {
+        val q = org.json.JSONObject.quote(vid)
+        return "(function(v){try{if(new URL(location.href).searchParams.get('v')!==v)return 'empty';}catch(e){return 'empty';}" +
+            "var w=innerWidth,h=innerHeight;if(!w||!h||!document.elementFromPoint)return 'ready';" +
+            "var p=document.querySelector('#player-container-id,.player-container,#movie_player');var y=p?p.getBoundingClientRect().bottom+40:h/2;if(y>=h-8)return 'ready';" +
+            "var el=document.elementFromPoint(w/2,y);if(!el||!el.closest('ytm-watch'))return 'empty';" +
+            "var bare={HTML:1,BODY:1,'YTM-APP':1,'YTM-PAGE-MANAGER':1,'YTM-WATCH':1,'YTM-SINGLE-COLUMN-WATCH-NEXT-RESULTS-RENDERER':1,'YTM-SPINNER':1};" +
+            "return bare[el.tagName]?'empty':'ready';})($q)"
+    }
+
+    /** After fullscreen ends: the page works out its player's size again, as after turning the phone (0.7.6). */
+    const val RELAYOUT = "(function(){try{window.dispatchEvent(new Event('resize'));}catch(e){}return 'ok';})()"
+
+    /** [FULLSCREEN_SETTLE]'s result: the offsets before and after (CSS px), or null when the picture was in place. */
+    fun parseSettle(result: String?): Pair<Int, Int>? {
+        val p = result?.trim()?.trim('"')?.split('|').orEmpty()
+        val before = p.takeIf { it.size == 3 && it[0] == "moved" }?.get(1)?.toIntOrNull()
+        return before?.let { it to (p[2].toIntOrNull() ?: it) }
     }
 
     /** evaluateJavascript returns a JSON value, e.g. "\"playing\"". Anything unexpected means "no media". */
@@ -126,6 +149,9 @@ object MediaPolicy {
 
     /** After fullscreen ended in the background, the video is played again this long after (twice; 0.7.5). */
     const val RESUME_AFTER_FULLSCREEN_MS = 700L
+
+    /** After fullscreen ends, the page's player is laid out again this long after (0.7.6). */
+    const val RELAYOUT_DELAY_MS = 400L
 
     fun onLeave(inPip: Boolean, backgroundEnabled: Boolean, media: MediaState): LeaveAction = when {
         inPip -> LeaveAction.KEEP_FOR_PIP

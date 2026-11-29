@@ -37,7 +37,7 @@ class Release073Test {
     }
 
     @Test fun settleResultIsParsed() {
-        assertEquals(-36, MediaScripts.parseSettle("\"moved|-36|0\""))
+        assertEquals(-36 to 0, MediaScripts.parseSettle("\"moved|-36|0\""))
         assertNull(MediaScripts.parseSettle("\"ok\""))
         assertNull(MediaScripts.parseSettle("\"none\""))
         assertNull(MediaScripts.parseSettle(null))

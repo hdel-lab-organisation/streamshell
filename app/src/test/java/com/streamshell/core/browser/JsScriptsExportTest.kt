@@ -25,6 +25,7 @@ class JsScriptsExportTest {
         File(dir, "extras-trace.js").writeText(YouTubeExtras.config("", dislikes = false, deArrow = false, markers = false, diag = true, trace = true))
         File(dir, "seekby.js").writeText(com.streamshell.core.media.MediaScripts.seekBy(10))
         File(dir, "settle.js").writeText(com.streamshell.core.media.MediaScripts.FULLSCREEN_SETTLE)
+        File(dir, "watchready.js").writeText(com.streamshell.core.media.MediaScripts.watchReady("aaaaaaaaaaa"))
         File(dir, "playerlinks.js").writeText(YouTubePlayerLinks.FLAG + YouTubePlayerLinks.INSTALL)
         File(dir, "barswitch.js").writeText(BarNav.switchScript("https://m.youtube.com/feed/subscriptions"))
         // Further page scripts, exported for ESLint (tools/lint/static-analysis.sh).

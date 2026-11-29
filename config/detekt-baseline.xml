@@ -388,10 +388,11 @@
     <ID>MaxLineLength:BrowserScreen.kt$val</ID>
     <ID>MaxLineLength:BrowserScreen.kt$val activity = remember(ctx) { generateSequence(ctx) { (it as? android.content.ContextWrapper)?.baseContext }.firstOrNull { it is android.app.Activity } as? android.app.Activity }</ID>
     <ID>MaxLineLength:BrowserScreen.kt$val anim by androidx.compose.animation.core.animateFloatAsState(if (refreshing) 1f else pull.coerceAtMost(1.2f), androidx.compose.animation.core.spring(stiffness = 900f), label = "pull")</ID>
-    <ID>MaxLineLength:BrowserScreen.kt$val bandAlpha by androidx.compose.animation.core.animateFloatAsState(if (loadingBand) 1f else 0f, androidx.compose.animation.core.tween(180), label = "band")</ID>
     <ID>MaxLineLength:BrowserScreen.kt$val musicBarSwipe = isActive &amp;&amp; !isMini &amp;&amp; !chrome.inPip &amp;&amp; state.onMusic &amp;&amp; !state.isMusicPlayer &amp;&amp; state.media != com.streamshell.core.media.MediaState.NONE</ID>
     <ID>MaxLineLength:BrowserScreen.kt$val playerBar = state.settings.playerActionRow &amp;&amp; ((state.onYouTube &amp;&amp; state.isVideoPage) || state.isMusicPlayer) &amp;&amp; state.miniTabId != state.active.id</ID>
+    <ID>MaxLineLength:BrowserScreen.kt$val restAlpha by androidx.compose.animation.core.animateFloatAsState(if (loadingRest) 1f else 0f, androidx.compose.animation.core.tween(220), label = "band-rest")</ID>
     <ID>MaxLineLength:BrowserScreen.kt$val sheet = ThumbCache.get(frame.url) ?: com.streamshell.core.media.Thumbnails.fetch(frame.url, crop16x9 = false)?.also { ThumbCache.put(frame.url, it) }</ID>
+    <ID>MaxLineLength:BrowserScreen.kt$val topAlpha by androidx.compose.animation.core.animateFloatAsState(if (loadingTop) 1f else 0f, androidx.compose.animation.core.tween(180), label = "band")</ID>
     <ID>MaxLineLength:BrowserScreen.kt${ IconButton(onClick = { value = TextFieldValue("") }, modifier = Modifier.testTag("address-clear")) { Icon(StreamIcons.Close, "Clear", Modifier.size(20.dp)) } }</ID>
     <ID>MaxLineLength:BrowserViewModel.kt$BrowserViewModel$async { sem.withPermit { runCatching { com.streamshell.core.watch.ChannelFeed.parse(FeedFetcher.fetch(com.streamshell.core.watch.ChannelFeed.urlOf(c.id))).map { it.copy(channelId = c.id) } }.getOrNull() } }</ID>
     <ID>MaxLineLength:BrowserViewModel.kt$BrowserViewModel$combine(combine(watchData, sleep, feed) { w, sl, f -&gt; Triple(w, sl, f) }, focusSearch, chatPage, queue, player) { t3, fs, cp, q, pl -&gt; arrayOf&lt;Any?&gt;(t3.first, t3.second, t3.third, fs, cp, q, pl) }</ID>
@@ -463,10 +464,9 @@
     <ID>MaxLineLength:MainActivity.kt$MainActivity$val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "StreamShell diagnostics").putExtra(Intent.EXTRA_TEXT, text)</ID>
     <ID>MaxLineLength:MediaPolicy.kt$MediaBridge$fun</ID>
     <ID>MaxLineLength:MediaPolicy.kt$MediaPolicy$fun</ID>
-    <ID>MaxLineLength:MediaPolicy.kt$MediaScripts$"if(Math.abs(off())&gt;$SETTLE_TOLERANCE_PX){e=v.parentElement;while(e&amp;&amp;e!==f.parentElement){if(e.style&amp;&amp;/translate/.test(e.style.transform||''))e.style.transform='';e=e.parentElement;}}"</ID>
     <ID>MaxLineLength:MediaPolicy.kt$MediaScripts$"if(mp&amp;&amp;mp.seekTo&amp;&amp;mp.getCurrentTime&amp;&amp;mp.getDuration){var c=mp.getCurrentTime(),du=mp.getDuration();if(isFinite(c)&amp;&amp;du&gt;0){mp.seekTo(Math.max(0,Math.min(du-0.5,c+d)),true);return 'yt';}}"</ID>
     <ID>MaxLineLength:MediaPolicy.kt$MediaScripts$"if(on){if(v.__ssVol==null){v.__ssVol=v.volume;v.volume=Math.min(v.volume,0.25);}}else if(v.__ssVol!=null){v.volume=v.__ssVol;v.__ssVol=null;}}catch(x){}}return 'ok';})("</ID>
-    <ID>MaxLineLength:MediaPolicy.kt$MediaScripts$*</ID>
+    <ID>MaxLineLength:MediaPolicy.kt$MediaScripts$"var p=document.querySelector('#player-container-id,.player-container,#movie_player');var y=p?p.getBoundingClientRect().bottom+40:h/2;if(y&gt;=h-8)return 'ready';"</ID>
     <ID>MaxLineLength:MediaPolicy.kt$MediaScripts$const</ID>
     <ID>MaxLineLength:MediaPolicy.kt$MediaScripts$fun</ID>
     <ID>MaxLineLength:Models.kt$VideoQuality$val OPTIONS = listOf("auto" to "Auto", "hd2160" to "2160p", "hd1440" to "1440p", "hd1080" to "1080p", "hd720" to "720p", "large" to "480p", "medium" to "360p", "small" to "240p")</ID>
@@ -506,8 +506,9 @@
     <ID>MaxLineLength:Panels.kt$t.instance != null -&gt; (com.streamshell.core.browser.SiteApp.entries.firstOrNull { it.name == t.instance }?.title ?: "") + " · instance"</ID>
     <ID>MaxLineLength:Panels.kt$trailingContent = { IconButton(onClick = { actions.onRemoveBookmark(b.url) }, modifier = Modifier.testTag("bookmark-remove")) { Icon(StreamIcons.ClearData, "Remove bookmark") } }</ID>
     <ID>MaxLineLength:Panels.kt$trailingContent = { IconButton(onClick = { actions.onRemoveHistory(h.url) }, modifier = Modifier.testTag("history-remove")) { Icon(StreamIcons.Close, "Remove from history") } }</ID>
-    <ID>MaxLineLength:PlaybackService.kt$PlaybackService$PlaybackState.ACTION_REWIND</ID>
+    <ID>MaxLineLength:PlaybackService.kt$MediaLayout.Companion$MediaLayout(trackSlots = false, custom = listOf(PlaybackService.ACTION_REWIND, PlaybackService.ACTION_FORWARD, PlaybackService.ACTION_NEXT, PlaybackService.ACTION_EXIT))</ID>
     <ID>MaxLineLength:PlaybackService.kt$PlaybackService$val pi = PendingIntent.getService(this, act.hashCode(), Intent(this, PlaybackService::class.java).setAction(act), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)</ID>
+    <ID>MaxLineLength:PlaybackService.kt$PlaybackService.&lt;no name provided&gt;$val key = androidx.core.content.IntentCompat.getParcelableExtra(mediaButtonIntent, Intent.EXTRA_KEY_EVENT, android.view.KeyEvent::class.java)</ID>
     <ID>MaxLineLength:PlayerOpen.kt$PlayerOpen$fun</ID>
     <ID>MaxLineLength:PlayerOpen.kt$PlayerOpen$fun justClosed(videoId: String, closedId: String?, closedAt: Long, now: Long): Boolean</ID>
     <ID>MaxLineLength:PlayerScripts.kt$PlayerScripts$"document.addEventListener('ratechange',function(e){var v=e.target;if(window.__ssSetting||!v||v.tagName!=='VIDEO'||ad()||Date.now()-tapAt&gt;4000)return;var r=v.playbackRate;if(r&gt;0&amp;&amp;r&lt;=2)window.__ssRate=r;},true);}"</ID>

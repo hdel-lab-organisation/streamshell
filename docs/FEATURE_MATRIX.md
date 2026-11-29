@@ -63,5 +63,6 @@
 | Mini player re-measures the video; live chat keeps its swipes (0.7.3) | yes | unit + page simulation | no |
 | Bottom bar inside the loaded page, player tab links to the instance, closed mini player stays still, empty-page trace (0.7.4) | yes | unit + page simulation | no |
 | Background playback from fullscreen, feed waits for a cold-start video, quieter trace (0.7.5) | yes | unit + page simulation | no |
+| Settle check only while playing, live chat above new tiles, full media control row, two-part loading screen (0.7.6) | yes | unit + UI + page simulation | no |
 | Signed release build (com.streamshell) | yes | build | no |
 

@@ -426,6 +426,10 @@ object YouTubeLiveChat {
 
     fun chatUrl(videoId: String, popout: Boolean) = "https://www.youtube.com/live_chat?v=$videoId" + if (popout) "&is_popout=1" else "&embed_domain=m.youtube.com"
 
+    /** Recommended videos under the player, old and new tiles: the chat card goes above all of them (0.7.6). */
+    const val RECOMMENDED = "ytm-video-with-context-renderer,ytm-compact-video-renderer,ytm-media-item,yt-lockup-view-model," +
+        "ytm-shorts-lockup-view-model,ytm-shorts-lockup-view-model-v2,ytm-reel-shelf-renderer,ytm-compact-autoplay-renderer"
+
     /** The chat frame tells the page it was touched. */
     const val CHAT_TOUCH = "ss-chat-touch"
 
@@ -451,7 +455,9 @@ function isLive(){var mp=document.getElementById('movie_player');try{if(mp&&mp.g
 var v=document.querySelector('.html5-video-player video');if(v&&v.duration===Infinity)return true;
 return !!document.querySelector('.html5-video-player .ytp-live');}
 function post(m){if(window.streamShellSponsor)window.streamShellSponsor.postMessage('$MESSAGE'+m);}
-function hasItems(el){return !!(el.querySelector&&el.querySelector('ytm-video-with-context-renderer,ytm-compact-video-renderer,ytm-media-item'));}
+// 0.7.6: YouTube's newer tiles too (yt-lockup-view-model, Shorts) — without them the card went below the first
+// recommended video (2026-11-29).
+function hasItems(el){return !!(el.querySelector&&el.querySelector('$RECOMMENDED'));}
 // Where the card goes: after the highest block that holds the description but none of the recommended videos.
 function anchor(){var d=document.querySelector('ytm-watch [class*="description"],ytm-watch [class*="metadata"],[class*="slim-video-metadata"]');if(!d)return null;
 var el=d;while(el.parentElement&&el.parentElement!==document.body&&!hasItems(el.parentElement))el=el.parentElement;return el;}
