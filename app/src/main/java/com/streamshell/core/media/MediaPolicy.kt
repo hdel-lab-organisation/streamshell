@@ -78,6 +78,9 @@ object MediaScripts {
         "var e=v;while(e&&e!==f.parentElement){if(e.scrollTop)e.scrollTop=0;e=e.parentElement;}" +
         "return 'moved|'+o+'|'+off();})()"
 
+    /** [watchReady]: the page's title must hold this much of the video's title (0.7.8). */
+    const val TITLE_MATCH_CHARS = 24
+
     /**
      * Is YouTube's page under the player drawn for video [vid] (0.7.6)? "ready" when the page is on that video and the
      * point 40 px under the player is something of the watch page (not just its background), else "empty". The loading
@@ -91,7 +94,46 @@ object MediaScripts {
             "var p=document.querySelector('#player-container-id,.player-container,#movie_player');var y=p?p.getBoundingClientRect().bottom+40:h/2;if(y>=h-8)return 'ready';" +
             "var el=document.elementFromPoint(w/2,y);if(!el||!el.closest('ytm-watch'))return 'empty';" +
             "var bare={HTML:1,BODY:1,'YTM-APP':1,'YTM-PAGE-MANAGER':1,'YTM-WATCH':1,'YTM-SINGLE-COLUMN-WATCH-NEXT-RESULTS-RENDERER':1,'YTM-SPINNER':1};" +
-            "return bare[el.tagName]?'empty':'ready';})($q)"
+            "if(bare[el.tagName])return 'empty';" +
+            // 0.7.8: from video to video in the player the previous video's page still stood there for a moment and counted
+            // as drawn ("ready 1 ms after the video"). YouTube names the page after the video once it has switched it.
+            "var t='';try{var mp=document.getElementById('movie_player');t=((mp&&mp.getVideoData&&mp.getVideoData().title)||'').trim().toLowerCase();}catch(e){}" +
+            "var dt=(document.title||'').toLowerCase();if(t&&dt&&dt.indexOf(t.slice(0,$TITLE_MATCH_CHARS))<0)return 'empty';" +
+            "return 'ready';})($q)"
+    }
+
+    /**
+     * YouTube draws the page under the player lazily, on a sign that the user is there (a scroll, a touch). Log 2026-11-29
+     * 19:51: under a live stream it stayed empty for 12.5 s, until the screen was touched. This gives that sign: a scroll
+     * of 1 px and back, plus scroll and resize events (0.7.7).
+     */
+    const val NUDGE = "(function(){var y=window.scrollY||0;try{window.scrollBy(0,1);window.scrollTo(0,y);" +
+        "window.dispatchEvent(new Event('scroll'));window.dispatchEvent(new Event('resize'));}catch(e){}return 'ok';})()"
+
+    /**
+     * The player was closed (mini player X) with its video at the end (0.8.1): YouTube's next-video countdown is cancelled
+     * (its cancel button, if shown) and the player stopped, so the hidden tab does not open the next video by itself.
+     * Returns "stopped" or "playing" (a video not at its end is left as it is).
+     */
+    const val STOP_AUTONAV = "(function(){var v=document.querySelector('.html5-video-player video');if(!v||!v.ended)return 'playing';" +
+        "var b=document.querySelectorAll('.ytp-autonav-endscreen-upnext-cancel-button,.ytm-autonav-cancel-button,[aria-label=\"Cancel autoplay\"]');" +
+        "for(var i=0;i<b.length;i++){try{b[i].click();}catch(e){}}" +
+        "var mp=document.getElementById('movie_player');try{if(mp&&mp.stopVideo)mp.stopVideo();}catch(e){}return 'stopped';})()"
+
+    /**
+     * Fullscreen (0.8.2): does YouTube's player cover the window? If it is more than 8 px short in width or height, the
+     * page gets a resize event to work its size out again. Returns "ok", "none" or "small|<player w×h>|<window w×h>".
+     */
+    const val FULLSCREEN_SIZE = "(function(){var f=document.fullscreenElement||document.webkitFullscreenElement;if(!f)return 'none';" +
+        "var p=f.querySelector('.html5-video-player')||f;var r=p.getBoundingClientRect();var W=window.innerWidth,H=window.innerHeight;" +
+        "if(!W||!H||(r.width>=W-8&&r.height>=H-8))return 'ok';" +
+        "try{window.dispatchEvent(new Event('resize'));}catch(e){}" +
+        "return 'small|'+Math.round(r.width)+'x'+Math.round(r.height)+'|'+W+'x'+H;})()"
+
+    /** [FULLSCREEN_SIZE]'s result for the log ("690x590 of 760x650"), or null when the player covered the window. */
+    fun parseSize(result: String?): String? {
+        val p = result?.trim()?.trim('"')?.split('|').orEmpty()
+        return if (p.size == 3 && p[0] == "small") p[1] + " of " + p[2] else null
     }
 
     /** After fullscreen ends: the page works out its player's size again, as after turning the phone (0.7.6). */
@@ -152,6 +194,9 @@ object MediaPolicy {
 
     /** After fullscreen ends, the page's player is laid out again this long after (0.7.6). */
     const val RELAYOUT_DELAY_MS = 400L
+
+    /** Fullscreen size check: again this long after the first (0.8.2). */
+    const val SIZE_RECHECK_MS = 1000L
 
     fun onLeave(inPip: Boolean, backgroundEnabled: Boolean, media: MediaState): LeaveAction = when {
         inPip -> LeaveAction.KEEP_FOR_PIP

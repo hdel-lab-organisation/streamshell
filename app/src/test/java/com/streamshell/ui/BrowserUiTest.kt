@@ -586,6 +586,32 @@ class BrowserUiTest {
         rule.onNodeWithTag("youtube-loading-thumb").assertExists()
     }
 
+    @Test fun shortsGetTheirOwnLoadingScreen() {
+        // 0.7.7: a Short no longer looks like a normal video page while it loads.
+        val st = ytState("https://m.youtube.com/shorts/dQw4w9WgXcQ")
+        var player by androidx.compose.runtime.mutableStateOf(com.streamshell.feature.browser.PlayerExtras())
+        rule.setContent { Host(st.copy(media = com.streamshell.core.media.MediaState.PLAYING, player = player)) }
+        rule.onNodeWithTag("shorts-loading").assertExists()
+        assertEquals(0, rule.onAllNodesWithTag("youtube-loading-rest").fetchSemanticsNodes().size)
+        player = com.streamshell.feature.browser.PlayerExtras(readyVideoId = "dQw4w9WgXcQ") // the Short plays: no wait for a page below
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(1000)
+        rule.waitForIdle()
+        assertEquals(0, rule.onAllNodesWithTag("shorts-loading").fetchSemanticsNodes().size)
+    }
+
+    @Test fun swipingToTheNextShortShowsNoLoadingScreen() {
+        // 0.7.8: YouTube shows the next Short at once; the screen covered it while its sound played.
+        var url by androidx.compose.runtime.mutableStateOf("https://m.youtube.com/shorts/dQw4w9WgXcQ")
+        rule.setContent { Host(ytState(url).copy(media = com.streamshell.core.media.MediaState.PLAYING)) }
+        rule.onNodeWithTag("shorts-loading").assertExists() // entering Shorts
+        url = "https://m.youtube.com/shorts/aaaaaaaaaaa"
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(500)
+        rule.waitForIdle()
+        assertEquals(0, rule.onAllNodesWithTag("shorts-loading").fetchSemanticsNodes().size)
+    }
+
     @Test fun loadingScreenFallbackIsFourAndAHalfSeconds() {
         val st = ytState("https://m.youtube.com/watch?v=dQw4w9WgXcQ")
         rule.setContent { Host(st) }

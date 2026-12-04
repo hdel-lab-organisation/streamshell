@@ -460,6 +460,7 @@ class MainActivity : ComponentActivity() {
             onFullscreenTap = browser::fullscreenTap,
             onFullscreenSeekTap = browser::fullscreenSeekTap,
             onFullscreenSwipeEnd = browser::fullscreenSwipeEnd,
+            onFullscreenSizeCheck = browser::fullscreenSizeCheck,
             onWideChat = browser::setWideChat,
             onRecommendationsColumn = browser::setRecommendationsColumn,
             onPlayAllLater = browser::playAllWatchLater,

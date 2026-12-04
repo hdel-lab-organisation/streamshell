@@ -122,7 +122,8 @@ object DiagnosticsSummary {
         val skips = lines.count { it.contains("Skip button pressed") || it.contains("jump to end of") }
         val guard = lines.count { it.contains("tap guard:") }
         val seeks = lines.mapNotNull { seekWait.find(it)?.groupValues?.get(1)?.toLongOrNull() }
-        val errors = lines.count { l -> ERRORS.containsMatchIn(l) }
+        // 0.8.2: "ResizeObserver loop …" is a harmless browser notice, no error (log 2026-12-04).
+        val errors = lines.count { l -> ERRORS.containsMatchIn(l) && !l.contains("ResizeObserver loop") }
         val empty = lines.mapNotNull { emptyPage.find(it)?.groupValues?.get(1)?.toLongOrNull() }
         val emptyStill = lines.count { it.contains("page empty for 2 s") && it.contains("(still)") }
         return buildList {

@@ -540,8 +540,21 @@ class BrowserEngine(
                 load(id, url)
                 return@evaluateJavascript
             }
+            // 0.7.7: no player data at all after 1.5 s — YouTube did not take the switch (a live stream, log 2026-11-29
+            // 19:51:01–04 lost 2.5 s waiting): the page is loaded at once. A switch that works has its video by ~0.7 s.
             view.postDelayed({
                 if (tabs[id]?.view !== view || openGeneration.get() != gen) return@postDelayed
+                if (movedOn(id, view, target)) return@postDelayed
+                view.evaluateJavascript(PlayerOpen.CHECK) { raw ->
+                    if (openGeneration.get() != gen || !PlayerOpen.noPlayerYet(PlayerOpen.parse(raw))) return@evaluateJavascript
+                    openGeneration.incrementAndGet() // the 2.5 s check below is not needed any more
+                    listener?.onDiagnostics(id, "open video: no player data after ${PlayerOpen.EARLY_CHECK_MS} ms, full page load")
+                    load(id, url)
+                }
+            }, PlayerOpen.EARLY_CHECK_MS)
+            view.postDelayed({
+                if (tabs[id]?.view !== view || openGeneration.get() != gen) return@postDelayed
+                if (movedOn(id, view, target)) return@postDelayed
                 view.evaluateJavascript(PlayerOpen.CHECK) { raw ->
                     val c = PlayerOpen.parse(raw)
                     val state = PlayerOpen.stateName(c.state)
@@ -561,6 +574,18 @@ class BrowserEngine(
                 }
             }, 2500)
         }
+    }
+
+    /**
+     * The page went on to another video since an in-page open (a tap on a recommendation in the player): its check is
+     * dropped. 0.7.8: the 2.5 s check found the old video only "cued" and loaded it again over the one just tapped
+     * (log 2026-11-29 20:46:22).
+     */
+    private fun movedOn(id: Long, view: WebView, target: String): Boolean {
+        val now = com.streamshell.core.sponsor.SponsorBlockApi.videoIdOf(view.url)
+        if (!PlayerOpen.movedOn(now, target)) return false
+        listener?.onDiagnostics(id, "open video: the page went on to $now, check for $target dropped")
+        return true
     }
 
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())

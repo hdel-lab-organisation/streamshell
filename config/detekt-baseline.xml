@@ -397,6 +397,7 @@
     <ID>MaxLineLength:BrowserViewModel.kt$BrowserViewModel$async { sem.withPermit { runCatching { com.streamshell.core.watch.ChannelFeed.parse(FeedFetcher.fetch(com.streamshell.core.watch.ChannelFeed.urlOf(c.id))).map { it.copy(channelId = c.id) } }.getOrNull() } }</ID>
     <ID>MaxLineLength:BrowserViewModel.kt$BrowserViewModel$combine(combine(watchData, sleep, feed) { w, sl, f -&gt; Triple(w, sl, f) }, focusSearch, chatPage, queue, player) { t3, fs, cp, q, pl -&gt; arrayOf&lt;Any?&gt;(t3.first, t3.second, t3.third, fs, cp, q, pl) }</ID>
     <ID>MaxLineLength:BrowserViewModel.kt$BrowserViewModel$engine</ID>
+    <ID>MaxLineLength:BrowserViewModel.kt$BrowserViewModel$engine.run(id, com.streamshell.core.media.MediaScripts.STOP_AUTONAV) { r -&gt; if (r?.contains("stopped") == true) appLog("closed video had ended: YouTube's next-video countdown stopped") }</ID>
     <ID>MaxLineLength:BrowserViewModel.kt$BrowserViewModel$message.value = "Repeating ${com.streamshell.core.watch.WatchRules.formatClock(p.repeatFrom)}–${com.streamshell.core.watch.WatchRules.formatClock(t)}"</ID>
     <ID>MaxLineLength:BrowserViewModel.kt$BrowserViewModel$message.value = Downloads.enqueue(app, url, userAgent, contentDisposition, mimeType)?.let { "Downloading $it…" } ?: "This download could not be started."</ID>
     <ID>MaxLineLength:BrowserViewModel.kt$BrowserViewModel$message.value = if (engine.privateProfileSupported) "Private tab: own cookies, nothing is remembered" else "Private tab: nothing is remembered (cookies are shared on this Android version)"</ID>
@@ -467,6 +468,7 @@
     <ID>MaxLineLength:MediaPolicy.kt$MediaScripts$"if(mp&amp;&amp;mp.seekTo&amp;&amp;mp.getCurrentTime&amp;&amp;mp.getDuration){var c=mp.getCurrentTime(),du=mp.getDuration();if(isFinite(c)&amp;&amp;du&gt;0){mp.seekTo(Math.max(0,Math.min(du-0.5,c+d)),true);return 'yt';}}"</ID>
     <ID>MaxLineLength:MediaPolicy.kt$MediaScripts$"if(on){if(v.__ssVol==null){v.__ssVol=v.volume;v.volume=Math.min(v.volume,0.25);}}else if(v.__ssVol!=null){v.volume=v.__ssVol;v.__ssVol=null;}}catch(x){}}return 'ok';})("</ID>
     <ID>MaxLineLength:MediaPolicy.kt$MediaScripts$"var p=document.querySelector('#player-container-id,.player-container,#movie_player');var y=p?p.getBoundingClientRect().bottom+40:h/2;if(y&gt;=h-8)return 'ready';"</ID>
+    <ID>MaxLineLength:MediaPolicy.kt$MediaScripts$"var t='';try{var mp=document.getElementById('movie_player');t=((mp&amp;&amp;mp.getVideoData&amp;&amp;mp.getVideoData().title)||'').trim().toLowerCase();}catch(e){}"</ID>
     <ID>MaxLineLength:MediaPolicy.kt$MediaScripts$const</ID>
     <ID>MaxLineLength:MediaPolicy.kt$MediaScripts$fun</ID>
     <ID>MaxLineLength:Models.kt$VideoQuality$val OPTIONS = listOf("auto" to "Auto", "hd2160" to "2160p", "hd1440" to "1440p", "hd1080" to "1080p", "hd720" to "720p", "large" to "480p", "medium" to "360p", "small" to "240p")</ID>

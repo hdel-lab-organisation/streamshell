@@ -32,5 +32,18 @@ check('ready: title drawn under the player', readyOn('https://m.youtube.com/watc
 check('empty: only the watch page background', readyOn('https://m.youtube.com/watch?v=aaaaaaaaaaa', 'ytm-watch') === 'empty');
 check('empty: still the home feed (prepared player)', readyOn('https://m.youtube.com/watch?v=aaaaaaaaaaa', 'feed') === 'empty');
 check('empty: another video', readyOn('https://m.youtube.com/watch?v=bbbbbbbbbbb', 'title') === 'empty');
+// 0.7.8: the previous video's page still standing: YouTube has not named the page after this video yet.
+function readyTitled(docTitle, videoTitle) {
+  const dom = new JSDOM('<html><head><title></title></head><body><ytm-watch><div class="player-container" id="pc"></div><div id="title">t</div></ytm-watch></body></html>', { url: 'https://m.youtube.com/watch?v=aaaaaaaaaaa', runScripts: 'outside-only', pretendToBeVisual: true });
+  const w = dom.window, d = w.document;
+  d.title = docTitle;
+  d.getElementById('pc').getBoundingClientRect = () => ({ bottom: 230 });
+  Object.defineProperty(w, 'innerHeight', { value: 800 });
+  d.elementFromPoint = () => d.getElementById('title');
+  const mp = d.createElement('div'); mp.id = 'movie_player'; mp.getVideoData = () => ({ title: videoTitle }); d.body.appendChild(mp);
+  return w.eval(ready);
+}
+check('empty: page still named after the previous video', readyTitled('Old video about cats - YouTube', 'New video: how to cook rice') === 'empty');
+check('ready: page named after this video', readyTitled('New video: how to cook rice - YouTube', 'New video: how to cook rice') === 'ready');
 if (failures) { console.log(failures + ' failed'); process.exit(1); }
 process.exit(0);

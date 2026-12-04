@@ -27,6 +27,9 @@ object PlayerOpen {
     const val PAGE_READY_MAX_MS = 4000L
     const val PAGE_READY_POLL_MS = 200L
 
+    /** Still empty this long after the video started: the page gets a nudge ([com.streamshell.core.media.MediaScripts.NUDGE], 0.7.7). */
+    const val NUDGE_AFTER_MS = 1500L
+
     /** On a cold start with a video, the feed waits at most this long for it (0.7.5). */
     const val FEED_HOLD_MS = 5000L
 
@@ -108,6 +111,15 @@ object PlayerOpen {
         if (i < 0) return Check("", UNKNOWN)
         return Check(s.substring(0, i), s.substring(i + 1).toIntOrNull() ?: UNKNOWN)
     }
+
+    /** In-page switch: checked this early for a page that has no player data at all (0.7.7). */
+    const val EARLY_CHECK_MS = 1500L
+
+    /** The page shows another video than the one opened ([target]): the user went on (0.7.8). */
+    fun movedOn(pageVideo: String?, target: String): Boolean = pageVideo != null && pageVideo != target
+
+    /** No player (or no video in it) yet: YouTube did not take the in-page switch. */
+    fun noPlayerYet(check: Check): Boolean = check.videoId.isEmpty()
 
     /**
      * True when the in-page switch worked: the player carries the new video and, with autoplay on, has started

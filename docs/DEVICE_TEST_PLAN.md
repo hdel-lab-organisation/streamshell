@@ -281,3 +281,18 @@ Nothing here has been run on a device yet: the build machine has no emulator (no
 | 278 | Notification / lock screen controls while a video plays (Android 13+) | −10 s · play · +10 s · next · ✕, evenly spread; on YouTube Music ⏮ · play · ⏭ · −10 s · ✕ |
 | 279 | Headset / car "next" during a video | Next video |
 | 280 | Open several videos (also the same one twice) | Loading screen every time; picture appears when the video plays, the page below appears at once when drawn |
+| 281 | Open a live stream from the feed | Chat card above all recommendations, also after the page fills in |
+| 282 | Open several videos and a live stream | Start about 1 s for videos; a failed in-page switch goes to a full load after 1.5 s ("no player data after 1500 ms") |
+| 283 | Watch page of a live stream, do not touch the screen | Title, channel and recommendations appear by themselves; log "nudged" / "ready … (after the nudge)" |
+| 284 | Open a Short from the feed | Black screen with the Short's picture, then the Short — never a normal video page first |
+| 285 | Video or live stream with an ad: after the ad press pause (several times) | Stays paused; log "autoplay: paused by you, left paused" |
+| 286 | In the player tap a recommended video within 2 s of opening a video | The tapped video plays; log "check for … dropped", no reload of the old one |
+| 287 | Shorts: open one, swipe to the next ones | Picture and sound together; loading screen only on entering |
+| 288 | In the player tap several recommended videos one after another | Lower part of the loading screen stays until the new video's title and page are shown; log "ready N ms" no longer 1–2 ms |
+| 289 | Close a video (mini player X), open the same one again from the feed | Loading screen goes when it plays; log "player ready" again; start-up in the summary realistic |
+| 290 | Fullscreen: swipe up in the middle, then leave fullscreen and tap pause / play | Nothing happens on the swipe up; the player stays bright and pause / play work |
+| 291 | Mini player: tap just beside it (a few mm above or to the side) | Nothing opens underneath |
+| 292 | Let a video end, close it with the mini player's X, wait 15 s | No new video starts loading in the background; log "next-video countdown stopped" |
+| 293 | Let a video end so YouTube plays the next one with ads | After the ads the video plays; if it waits, log "no data after ad" and it starts within ~6 s |
+| 294 | Shorts: swipe through several | No restart 0.3 s after a Short begins |
+| 295 | Unfolded phone: fullscreen on several videos (also square ones), fold / unfold in fullscreen | Player fills the screen, no dark band; log "fullscreen: player … resized" when it had to be fixed |

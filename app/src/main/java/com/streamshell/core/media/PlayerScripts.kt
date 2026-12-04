@@ -83,7 +83,9 @@ object PlayerScripts {
     /** Ask YouTube's player for quality [q] (its names: auto, hd1080, hd720, large …). YouTube may ignore it. */
     fun quality(q0: String): String {
         val q = q0.takeIf { Regex("[a-z0-9]{3,8}").matches(it) } ?: "auto"
-        return "(function(q){var mp=document.getElementById('movie_player');try{if(mp&&mp.setPlaybackQualityRange){mp.setPlaybackQualityRange(q,q);}" +
+        // 0.7.7: not when the player is already at that quality — the request made YouTube load the stream again (2026-11-29).
+        return "(function(q){var mp=document.getElementById('movie_player');try{if(mp&&mp.getPlaybackQuality&&mp.getPlaybackQuality()===q)return 'same';" +
+            "if(mp&&mp.setPlaybackQualityRange){mp.setPlaybackQualityRange(q,q);}" +
             "if(mp&&mp.setPlaybackQuality){mp.setPlaybackQuality(q);}}catch(e){}return 'ok';})('" + q + "')"
     }
 

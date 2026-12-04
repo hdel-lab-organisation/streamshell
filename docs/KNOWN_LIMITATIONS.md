@@ -53,7 +53,84 @@ Status words: **untested on device** (implemented, not verified), **engine limit
 - Android may still discard a background WebView under memory pressure; then the instance reloads when you return. The app cannot prevent that.
 - Not yet tested on a device.
 
-## 0.7.6 (2026-11-29) — **untested on a device** — fixes from the log and report of 2026-11-29
+## 0.8.2 (2026-12-04) — **untested on a device** — fixes from the log of 2026-12-04 (unfolded phone)
+
+- Video stood after the ads: YouTube's next video got two pre-roll ads, both skipped, and then waited for its data for
+  good — not paused, nothing loaded, 0 frames (18:47:58, 12 s and more). The after-ad watch only restarted paused
+  videos or ones with data but no picture. Now a video without any data 3 s after the ads is paused and played, after
+  6 s loaded again at its place ("autoplay: no data after ad …").
+- Shorts started again 0.3 s in (6 of 27): the quality request (hd1080) made YouTube load the Short again. Shorts get
+  no quality request now.
+- Dark band in fullscreen on the unfolded phone: YouTube's player kept the smaller size of the page before (its exit
+  button sat about 60 × 50 dp further in than in the first fullscreen). 0.5 s and 1.5 s after fullscreen began and
+  whenever the screen changes size in it, the player is checked; if it does not cover the screen the page gets a
+  resize ("fullscreen: player W×H of W×H, resized"). Cause inferred from the coordinates.
+- "ResizeObserver loop …" (a harmless browser notice) no longer counts as an error.
+
+## 0.8.1 (2026-11-30) — **confirmed on the device by the user (2026-11-30)** — fixes from the log of 2026-11-30 18:55
+
+- Frozen player after fullscreen: a swipe up in the middle of the fullscreen view went to YouTube (its panel of
+  suggestions); it dimmed and moved the player ("picture -15 px out of place", not ours to undo), stuck half way, and
+  after fullscreen the dimmed layer took every tap — 13 taps, no pause / play, until another video was opened
+  (18:45:51–18:46:42). Cause inferred from the order of events. The middle third now takes up/down from the page at
+  ~8 dp like the sides: down leaves fullscreen, up does nothing.
+- A tap 8 dp above the mini player went through to the feed and opened another video (18:55:41). Taps within 12 dp
+  around the mini player are now kept from the page.
+- Closing (X) a player whose video had ended: YouTube's next-video countdown went on in the hidden tab and opened the
+  next video 9 s later (18:55:17–26). On X its cancel button is pressed and the player stopped — only for an ended video.
+
+## 0.8.0 (2026-11-29) — **confirmed on the device by the user with 0.8.0 (2026-11-29)** — fixes from the log of 2026-11-29 21:26
+
+- The same video opened again from the feed (21:23:04, a live stream closed shortly before) counted as "handled" in its
+  tab: no "player ready", so the loading screen stayed its full 4.5 s, the player settings were not applied again, and
+  the next start was measured from that tap ("worst 10771 ms"; it really took 0.8 s). Every open from the feed is now
+  a new start.
+- The page-under-the-player check after a full load ran on every change of address inside the page as well, before the
+  video, and counted the previous video's page ("ready 9–34 ms"); now only when a load has finished.
+- "autoplay: paused by you" only on a video / Shorts page (a swipe stopping a muted feed preview logged it ~10 times).
+
+## 0.7.9 (2026-11-29) — **confirmed on the device by the user with 0.8.0 (2026-11-29)**
+
+- Loading screen's lower half went too early from video to video in the player: the previous video's page still stood
+  there for a moment and counted as drawn ("ready 1–2 ms after the video"). Now the page also has to be named after
+  the new video (page title holds the first 24 characters of the video's title) before it counts. Without a title
+  from the player the check is as before.
+- Shorts left in the background stay paused — kept on purpose (user's choice).
+
+## 0.7.8 (2026-11-29) — **confirmed on the device by the user with 0.8.0 (2026-11-29)** — fixes from the log of 2026-11-29 20:47
+
+- Pause did nothing after an ad (seen on a live stream, 20:46:51–53: pause, playing 0.1 s later, three times): for 12 s
+  after each ad break the autoplay script started the video again on every pause. A pause within 0.8 s of a tap is now
+  yours and stays (for that video; also not "start try"-ed again).
+- A recommendation tapped in the player was replaced by the old video: the 2.5 s check of the earlier in-page open found
+  the old video "cued" and loaded it again (20:46:22), then that page stayed empty 7.5 s until touched. The checks are
+  dropped when the page has gone on to another video; after any full load of a video page the page under the player
+  is watched and nudged as well.
+- Shorts: sound before picture. The loading screen came again on every swipe to the next Short and covered it until
+  the app's 1.5 s check confirmed it (about 1 s of sound only). Now only when Shorts are entered; and any video changed
+  inside the page is confirmed by quick checks (every 0.35 s).
+- Seen: "page under the player ready 1–2 ms after the video" from video to video (fixed in 0.7.9); Shorts left in the
+  background stop (YouTube's Shorts player pauses when hidden).
+
+## 0.7.7 (2026-11-29) — **confirmed on the device by the user with 0.8.0 (2026-11-29)** — fixes from the log of 2026-11-29 19:51 and the Shorts report
+
+- Live chat card still below the first recommended video: the description was searched by "description" / "metadata"
+  in class names, and YouTube's new tiles have yt-lockup-metadata-view-model — part of the first tile counted as the
+  description. Now nothing inside a tile counts, YouTube's own tag names are used, without a description (yet) or when
+  a tile comes first the card goes right before the first tile, and every round a card below a tile is placed again.
+- Slow start (8.7 s for a live stream): the prepared player did not take the in-page switch and gave no player data
+  for 2.5 s. With no player data at all after 1.5 s the page is now loaded at once ("open video: no player data after
+  1500 ms, full page load"). The quality is no longer requested again when the player already has it (the request
+  made YouTube load the stream again; the range is then not pinned by this request). YouTube's own jump to the live
+  edge (3.5 s here) is unchanged.
+- Page under the player drawn only after a touch (empty 12.5 s under a live stream): when it is still empty 1.5 s after
+  the video started, the page gets a scroll of 1 px and back plus scroll / resize events ("… nudged"). Cause inferred
+  (the touch started the drawing); whether the nudge is enough must be seen on the device.
+- Shorts looked like a normal video page while loading (16:9 black box, title placeholders; in 0.7.6 also 4.5 s for a
+  page below that Shorts do not have). Now a black full-screen loading screen with the Short's picture, gone when the
+  Short plays (at most 3 s); no page-ready wait for Shorts.
+
+## 0.7.6 (2026-11-29) — **confirmed on the device by the user with 0.8.0 (2026-11-29)** — fixes from the log and report of 2026-11-29
 
 - Ended video out of place with a black area: the fullscreen settle check of 0.7.3 also ran after the video had ended
   (YouTube moves the picture for its end screen on purpose — always "-354 px", 18:49:46, 18:51:17–20) and reset
@@ -72,7 +149,7 @@ Status words: **untested on device** (implemented, not verified), **engine limit
   the page under the player (checked every 0.2 s, at most 4 s; log "page under the player ready N ms after the
   video"). Fallback for all of it 4.5 s (was 3 s).
 
-## 0.7.5 (2026-11-25) — **untested on a device** — fixes from the log of 2026-11-25 17:51
+## 0.7.5 (2026-11-25) — **confirmed by the user with 0.8.0 (2026-11-29); background playback from fullscreen and the cold start with a video not seen in a log yet** — fixes from the log of 2026-11-25 17:51
 
 - Background playback from fullscreen: leaving the app while a fullscreen video played ended it — 41 ms later YouTube
   emptied the video and nothing played for 14 min (17:37:37). Cause inferred: Android takes the fullscreen video's
@@ -88,7 +165,7 @@ Status words: **untested on device** (implemented, not verified), **engine limit
   in ~4100 ms" every few seconds).
 - Not changed: picture-in-picture right after saving the log (17:51:30) — open question whether the app was left.
 
-## 0.7.4 (2026-11-25) — **untested on a device** — fixes from the log of 2026-11-25 (white pages, jumps)
+## 0.7.4 (2026-11-25) — **confirmed on the device by the user with 0.8.0 (2026-11-29)** — fixes from the log of 2026-11-25 (white pages, jumps)
 
 - Bottom bar (Home, Subscriptions, Live, You): every tap loaded the whole page again — white for 0.5–1.4 s, two loads
   within 0.6 s on a double tap (16:45:19), and in the player tab the video was gone and that tab became a second home
@@ -108,7 +185,7 @@ Status words: **untested on device** (implemented, not verified), **engine limit
   screen) for 2 s or more, "(still)" at 2 s; summary line "empty pages". A heuristic: a page with only a spinner or
   a dark background counts as empty; one with a single small item does not.
 
-## 0.7.3 (2026-11-22) — **untested on a device** — fixes from the log of 2026-11-22
+## 0.7.3 (2026-11-22) — **confirmed on the device by the user (2026-11-22)** — fixes from the log of 2026-11-22
 
 - Fullscreen brightness / volume swipe: the player moved up 5–6 mm and stayed there (log 11:12:34, 11:18:33: a swipe
   up on the left / right third, then the user dragged it back down). Until the swipe passed 24 dp the page got the

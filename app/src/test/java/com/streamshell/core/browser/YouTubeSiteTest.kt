@@ -99,7 +99,7 @@ class YouTubeAutoplayTest {
         val js = YouTubeAutoplay.INSTALL
         assertTrue(js.contains("if(started[id])return")) // a video you paused stays paused
         assertTrue(js.contains("document.visibilityState!=='visible'")) // background tabs never start by themselves
-        assertTrue(js.contains("if(v.paused&&!v.ended)go(v)"))
+        assertTrue(js.contains("if(v.paused&&!v.ended&&!userPause)go(v)"))
         assertTrue(js.contains("(tries[id]||0)<15")) // start-up pauses retried for up to 6 s
         assertTrue(js.contains("v.currentTime-from[id]>=0.8")) // only a pause after real playback counts as yours
         assertTrue(js.contains("getVideoPlaybackQuality") && js.contains("resumeAt=now+300")) // black picture: one pause + play

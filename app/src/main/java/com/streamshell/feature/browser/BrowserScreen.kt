@@ -176,6 +176,8 @@ data class BrowserActions(
     val onFullscreenSeekTap: (Boolean) -> Unit = {},
     /** A brightness / volume swipe in fullscreen ended: check the picture is still in place (0.7.3). */
     val onFullscreenSwipeEnd: () -> Unit = {},
+    /** Fullscreen began or the screen changed size: check YouTube's player covers it (0.8.2). */
+    val onFullscreenSizeCheck: () -> Unit = {},
     /** Wide screens, live stream: open / close the live chat window. */
     val onWideChat: (Boolean) -> Unit = {},
     /** The screen is wide enough for the recommendations column next to the player (true) or not (false). */
@@ -615,6 +617,13 @@ private fun Immersive(view: View, state: BrowserUiState, actions: BrowserActions
         swipeHud = v to l
         hudToken++
     }
+    // 0.8.2: after fullscreen began, and whenever the screen changes size in it (folding, unfolding), the player's size is
+    // checked — on the unfolded phone it kept the smaller size of the page before.
+    val conf = androidx.compose.ui.platform.LocalConfiguration.current
+    androidx.compose.runtime.LaunchedEffect(conf.screenWidthDp, conf.screenHeightDp) {
+        kotlinx.coroutines.delay(FULLSCREEN_SIZE_CHECK_MS)
+        actions.onFullscreenSizeCheck()
+    }
     // Exit button: shows with YouTube's controls (any touch) and fades after 3 s.
     var exitVisible by remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(touch) {
@@ -800,10 +809,22 @@ private fun rememberSwipeControls(
                 dx += d.x
                 dy += d.y
                 if (zone == 0) {
-                    if (kotlin.math.abs(dx) > slop && kotlin.math.abs(dx) > kotlin.math.abs(dy)) break // sideways: YouTube's
-                    if (dy < -slop) break // up: YouTube's
+                    // 0.8.1: the middle takes up/down from the page too (~8 dp). A swipe up there was YouTube's: its panel
+                    // of suggestions dimmed and moved the player, stuck half way, and after fullscreen the dimmed layer
+                    // took every tap — no pause, no play (log 2026-11-30 18:45:51–18:46:39). Down leaves fullscreen,
+                    // up does nothing.
+                    if (!locked) {
+                        when (com.streamshell.core.browser.PlayerOpen.swipeLock(dx, dy, lockSlop)) {
+                            true -> locked = true
+
+                            false -> break
+
+                            // sideways: YouTube's
+                            null -> continue
+                        }
+                    }
+                    ch.consume()
                     if (dy > exitDistance && dy > 2 * kotlin.math.abs(dx)) {
-                        ch.consume()
                         exit()
                         break
                     }
@@ -1813,9 +1834,13 @@ private fun androidx.compose.foundation.layout.BoxScope.TabSlot(
         // Backdrop for a loading video page (the web view is see-through until the page has loaded): black where the
         // player will be, the page's colour below — instead of a white or black screen.
         if (!isMini && isActive && com.streamshell.core.sponsor.SponsorBlockApi.videoIdOf(state.currentUrl) != null) {
-            val bg = state.page.background?.let { Color(it) } ?: siteBarColors().background
-            Column(Modifier.fillMaxSize().background(bg)) {
-                Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black))
+            if (com.streamshell.core.browser.PageKind.of(state.currentUrl) == "shorts") {
+                Box(Modifier.fillMaxSize().background(Color.Black)) // 0.7.7: Shorts fill the screen, no video page layout
+            } else {
+                val bg = state.page.background?.let { Color(it) } ?: siteBarColors().background
+                Column(Modifier.fillMaxSize().background(bg)) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black))
+                }
             }
         }
         page(tabId, slotModifier)
@@ -1827,10 +1852,18 @@ private fun androidx.compose.foundation.layout.BoxScope.TabSlot(
             // picture at the top edge could still be the previous video: the screen sometimes vanished at once). The part
             // below stays until YouTube has drawn title, channel and the next videos (the video used to appear over an
             // empty page for 2–3 s, log 2026-11-29), at the latest after [LOADING_BAND_MAX_MS].
-            var loadingTop by remember(state.currentUrl) { mutableStateOf(true) }
-            var loadingRest by remember(state.currentUrl) { mutableStateOf(true) }
+            // 0.7.7: Shorts get their own screen — black over the whole screen with the Short's picture — and no lower half
+            // (a Short has no page under its player): before, a Short first looked like a normal video page.
+            val shorts = com.streamshell.core.browser.PageKind.of(state.currentUrl) == "shorts"
+            // 0.7.8: only when Shorts are entered — swiping from Short to Short, YouTube shows the next one at once, and the
+            // screen covered its picture for about 1 s while its sound already played (log 2026-11-29 20:10:21).
+            val lastKind = remember { arrayOf<String?>(null) }
+            val swipedShort = remember(state.currentUrl) { shorts && lastKind[0] == "shorts" }
+            androidx.compose.runtime.SideEffect { lastKind[0] = com.streamshell.core.browser.PageKind.of(state.currentUrl) }
+            var loadingTop by remember(state.currentUrl) { mutableStateOf(!swipedShort) }
+            var loadingRest by remember(state.currentUrl) { mutableStateOf(!shorts) }
             androidx.compose.runtime.LaunchedEffect(state.currentUrl) {
-                kotlinx.coroutines.delay(LOADING_BAND_MAX_MS)
+                kotlinx.coroutines.delay(if (shorts) SHORTS_LOADING_MAX_MS else LOADING_BAND_MAX_MS)
                 loadingTop = false
                 loadingRest = false
             }
@@ -1848,7 +1881,17 @@ private fun androidx.compose.foundation.layout.BoxScope.TabSlot(
             }
             val topAlpha by androidx.compose.animation.core.animateFloatAsState(if (loadingTop) 1f else 0f, androidx.compose.animation.core.tween(180), label = "band")
             val restAlpha by androidx.compose.animation.core.animateFloatAsState(if (loadingRest) 1f else 0f, androidx.compose.animation.core.tween(220), label = "band-rest")
-            if (topAlpha > 0f || restAlpha > 0f) {
+            if (shorts && topAlpha > 0f) {
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = topAlpha }.background(Color.Black).testTag("shorts-loading"), contentAlignment = Alignment.Center) {
+                    state.currentUrl?.let { VideoThumb(it, Modifier.fillMaxSize().testTag("youtube-loading-thumb"), rounded = false, fill = true) }
+                    androidx.compose.material3.CircularProgressIndicator(
+                        Modifier.size(36.dp),
+                        color = Color.White,
+                        strokeWidth = 3.dp,
+                        trackColor = Color.White.copy(alpha = 0.25f)
+                    )
+                }
+            } else if (!shorts && (topAlpha > 0f || restAlpha > 0f)) {
                 // 0.6.4: one calm loading screen instead of a picture over a white page (screenshots of 2026-11-02): the
                 // video's picture in the player's 16:9 place with a loading ring, and below it placeholders for title,
                 // channel and the next videos in the page's own colour.
@@ -1893,6 +1936,23 @@ private fun androidx.compose.foundation.layout.BoxScope.TabSlot(
         val dp = with(density) { androidx.compose.ui.unit.DpSize(miniW.toDp(), miniH.toDp()) }
         // Controls fade in at the end of the move; a tap on the video opens it again; a sideways drag moves it.
         if (!miniHidden || dragging) {
+            // 0.8.1: a tap just beside the mini player is kept from the page under it — one 8 dp above it opened a video of
+            // the feed instead (log 2026-11-30 18:55:41).
+            val guard = with(density) { MINI_GUARD_DP.dp.roundToPx() }
+            Box(
+                Modifier.offset { androidx.compose.ui.unit.IntOffset(miniXAnim.value.toInt() - guard, miniY.toInt() - guard) }
+                    .size(dp.width + (2 * MINI_GUARD_DP).dp, dp.height + (2 * MINI_GUARD_DP).dp)
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false).consume()
+                            do {
+                                val e = awaitPointerEvent()
+                                e.changes.forEach { it.consume() }
+                            } while (e.changes.any { it.pressed })
+                        }
+                    }
+                    .testTag("mini-guard")
+            )
             Box(
                 Modifier.offset { androidx.compose.ui.unit.IntOffset(miniXAnim.value.toInt(), miniY.toInt()) }.size(dp)
                     .graphicsLayer { alpha = ((progress - 0.6f) / 0.4f).coerceIn(0f, 1f) }
@@ -2419,6 +2479,9 @@ private fun PlayerActionGrid(state: BrowserUiState, actions: BrowserActions, onD
 /** Longest the loading screen stays over a YouTube video page (fallback; it normally goes when the video plays and its page is drawn). */
 private const val LOADING_BAND_MAX_MS = 4500L
 
+/** Longest the Shorts loading screen stays (fallback; it goes when the Short plays) (0.7.7). */
+private const val SHORTS_LOADING_MAX_MS = 3000L
+
 /**
  * Observes a sideways swipe that starts over the music player (its video/picture, else the top square of the page) and
  * asks for the next (swipe left) or previous (swipe right) track. Nothing is consumed: the page still gets the touch.
@@ -2469,6 +2532,12 @@ private const val MUSIC_SWIPE_AREA = 0.75f
 
 /** YouTube video page at its top: share of the height (from the top) where a swipe down minimizes. */
 private const val VIDEO_SWIPE_AREA = 0.5f
+
+/** Fullscreen: the player's size is first checked this long after it began or the screen changed (ms) (0.8.2). */
+private const val FULLSCREEN_SIZE_CHECK_MS = 500L
+
+/** Around the mini player, taps this close (dp) are kept from the page under it (0.8.1). */
+private const val MINI_GUARD_DP = 12
 
 /** Swipe down over the video: from this far (dp) it is taken from the page (0.7.3). */
 private const val MINIMIZE_CLAIM_DP = 24

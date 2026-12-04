@@ -332,7 +332,8 @@ const check = (name, cond) => { console.log((cond ? 'PASS ' : 'FAIL ') + name); 
     const desc = mkEl('DIV', 'description'); meta.appendChild(desc);
     const mp = { getVideoData: () => ({ isLive: true }) };
     const doc = { body, getElementById: id => (id === 'movie_player' ? mp : null), createElement: t => mkEl(t.toUpperCase(), ''),
-      querySelector: q => (q.includes('description') ? desc : null), addEventListener() {} };
+      querySelector: q => (q.includes('description') ? desc : null),
+      querySelectorAll: q => (q.includes('description') ? [desc] : []), addEventListener() {} }; // 0.7.7: the card's place uses querySelectorAll
     const win = { streamShellSponsor: { postMessage: m => posted.push(m) } };
     const realInterval = globalThis.setInterval; globalThis.setInterval = f => { if (!tick) tick = f; return 1; };
     new Function('window', 'document', 'location', 'URL', 'setInterval', liveSrc)(win, doc, { href: 'https://m.youtube.com/watch?v=dQw4w9WgXcQ', hostname: 'm.youtube.com' }, URL, globalThis.setInterval);
@@ -361,7 +362,8 @@ const check = (name, cond) => { console.log((cond ? 'PASS ' : 'FAIL ') + name); 
     const d = mkEl('DIV'); meta.appendChild(d);
     const mp = { getVideoData: () => ({ isLive: true }), getPlayerResponse: () => ({ videoDetails: { videoId: 'dQw4w9WgXcQ', shortDescription: 'Intro\n1:05 Part one' } }) };
     const doc = { body, getElementById: id => (id === 'movie_player' ? mp : null), createElement: t => mkEl(t.toUpperCase()),
-      createTextNode: t => ({ nodeType: 3, text: t }), querySelector: q => (q.includes('description') ? d : null), addEventListener() {} };
+      createTextNode: t => ({ nodeType: 3, text: t }), querySelector: q => (q.includes('description') ? d : null),
+      querySelectorAll: q => (q.includes('description') ? [d] : []), addEventListener() {} };
     const realInterval = globalThis.setInterval; globalThis.setInterval = f => { if (!tick) tick = f; return 1; };
     new Function('window', 'document', 'location', 'URL', 'setInterval', liveSrc)({ streamShellSponsor: { postMessage() {} } }, doc, { href: 'https://m.youtube.com/watch?v=dQw4w9WgXcQ', hostname: 'm.youtube.com' }, URL, globalThis.setInterval);
     globalThis.setInterval = realInterval;

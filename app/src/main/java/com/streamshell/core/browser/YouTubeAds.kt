@@ -130,25 +130,43 @@ return 'ok';})()
  * Each video is auto-started at most once (once it really plays), so pausing it yourself is respected.
  */
 object YouTubeAutoplay {
+    /** A pause this soon after a tap is the user's (0.7.8). */
+    const val USER_PAUSE_MS = 800
+
+    /** After the ads, a video without any data this long (ms) is started again, after twice this loaded again (0.8.2). */
+    const val NO_DATA_MS = 3000
+
     val INSTALL: String = """
 (function(){
 if(window.top&&window.top!==window)return 'frame';if(window.__streamshellAutoplay)return 'ok';window.__streamshellAutoplay=true;
 function D(m){try{if(window.__ssDiagLog)window.__ssDiagLog(m);}catch(e){}}
-var tries={},started={},from={},wasAd=false,watchUntil=0,checkAt=0,kicked=false,resumeAt=0,f0=null,t0=0;
+var tries={},started={},from={},wasAd=false,watchUntil=0,checkAt=0,kicked=false,resumeAt=0,f0=null,t0=0,adEnd=0,stall=0;
 var seekAt=0;if(document.addEventListener)document.addEventListener('seeking',function(){seekAt=Date.now();},true);
+// 0.7.8: a pause right after your tap is yours. For 12 s after an ad the video was started again on every pause, so the
+// pause button did nothing (log 2026-11-29 20:46:51–53: pause, playing 0.1 s later, three times). A pause is yours for that
+// video only.
+var tapAt=0,userPause=false,pauseFor=null;if(document.addEventListener){['touchend','click'].forEach(function(t){document.addEventListener(t,function(){tapAt=Date.now();},true);});
+document.addEventListener('pause',function(e){if(e.target&&e.target.tagName==='VIDEO'&&Date.now()-tapAt<$USER_PAUSE_MS&&vid()){userPause=true;watchUntil=0;resumeAt=0;D('autoplay: paused by you, left paused');}},true);
+document.addEventListener('playing',function(e){if(e.target&&e.target.tagName==='VIDEO')userPause=false;},true);}
 function vid(){var u=new URL(location.href);var v=u.searchParams.get('v');if(v)return v;var m=u.pathname.match(/^\/(shorts|live)\/([A-Za-z0-9_-]{11})/);return m?m[2]:null;}
 function go(v){var mp=document.getElementById('movie_player');try{if(mp&&typeof mp.playVideo==='function'){mp.playVideo();}}catch(e){}
 if(v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){});}}
 function frames(v){try{var q=v.getVideoPlaybackQuality&&v.getVideoPlaybackQuality();return q?q.totalVideoFrames:null;}catch(e){return null;}}
-function tick(){var id=vid();if(!id||document.visibilityState!=='visible')return;var player=document.querySelector('.html5-video-player');
+function tick(){var id=vid();if(!id||document.visibilityState!=='visible')return;if(id!==pauseFor){pauseFor=id;userPause=false;}var player=document.querySelector('.html5-video-player');
 var v=player?player.querySelector('video'):document.querySelector('video');if(!v)return;
 var ad=!!(player&&(player.classList.contains('ad-showing')||player.classList.contains('ad-interrupting')));
 var now=Date.now();
 if(ad){wasAd=true;watchUntil=0;resumeAt=0;return;}
-if(wasAd){wasAd=false;watchUntil=now+12000;checkAt=now+1500;kicked=false;resumeAt=0;f0=frames(v);t0=v.currentTime;if(v.paused&&!v.ended)go(v);return;}
+if(wasAd){wasAd=false;watchUntil=now+12000;checkAt=now+1500;kicked=false;resumeAt=0;f0=frames(v);t0=v.currentTime;adEnd=now;stall=0;if(v.paused&&!v.ended&&!userPause)go(v);return;}
 if(now<watchUntil&&!v.ended){
 if(resumeAt){if(now>=resumeAt){resumeAt=0;go(v);}return;}
-if(v.paused){go(v);return;}
+// 0.8.2: after the ads the video sometimes waited for its data for good — not paused, nothing loaded (log 2026-12-04
+// 18:47:58: 12 s and more). After $NO_DATA_MS ms: pause + play; after twice that: the video is loaded again where it is.
+if(stall<2&&!userPause&&!v.paused&&v.readyState<2&&v.currentTime<=t0+0.05){var since=now-adEnd;
+if(stall===0&&since>=$NO_DATA_MS){stall=1;D('autoplay: no data after ad, pause + play');try{v.pause();}catch(e){}resumeAt=now+300;return;}
+if(stall===1&&since>=2*$NO_DATA_MS){stall=2;D('autoplay: still no data after ad, video loaded again');var lm=document.getElementById('movie_player');
+try{if(lm&&lm.loadVideoById)lm.loadVideoById({videoId:id,startSeconds:Math.max(0,v.currentTime||0)});}catch(e){}return;}}
+if(v.paused){if(!userPause)go(v);return;}
 if(!kicked&&now>=checkAt&&now-seekAt>3000&&v.readyState>=3){kicked=true;var f=frames(v);
 var noPicture=(f===null||f0===null)?false:(f<=f0);var noTime=v.currentTime<=t0;
 if(noPicture||noTime){D('autoplay: no picture after ad, pause + play');try{v.pause();}catch(e){}resumeAt=now+300;}}}
@@ -157,7 +175,7 @@ if(started[id])return;
 // a pause after real playback is yours and is respected.
 if(!v.paused){if(from[id]===undefined)from[id]=v.currentTime;if(v.currentTime-from[id]>=1)started[id]=1;return;}
 if(from[id]!==undefined&&v.currentTime-from[id]>=0.8){started[id]=1;return;}
-if(v.readyState>=2&&!v.ended&&(tries[id]||0)<15){tries[id]=(tries[id]||0)+1;D('autoplay: start try '+tries[id]);go(v);}}
+if(v.readyState>=2&&!v.ended&&!userPause&&(tries[id]||0)<15){tries[id]=(tries[id]||0)+1;D('autoplay: start try '+tries[id]);go(v);}}
 setInterval(tick,400);
 return 'ok';})()
 """.trim()
@@ -459,10 +477,24 @@ function post(m){if(window.streamShellSponsor)window.streamShellSponsor.postMess
 // recommended video (2026-11-29).
 function hasItems(el){return !!(el.querySelector&&el.querySelector('$RECOMMENDED'));}
 // Where the card goes: after the highest block that holds the description but none of the recommended videos.
-function anchor(){var d=document.querySelector('ytm-watch [class*="description"],ytm-watch [class*="metadata"],[class*="slim-video-metadata"]');if(!d)return null;
-var el=d;while(el.parentElement&&el.parentElement!==document.body&&!hasItems(el.parentElement))el=el.parentElement;return el;}
+// 0.7.7: "metadata" is also in the class of YouTube's new tiles (yt-lockup-metadata-view-model): the card was placed after
+// the first recommended video (log 2026-11-29 19:51). Nothing inside a tile counts as the description; YouTube's own tag
+// names count too; without a description (yet) — or when a tile comes first — the card goes right before the first tile.
+var PLAYER='.html5-video-player,#player-container-id,.player-container';
+function inside(e,sel){return !!(e&&e.closest&&e.closest(sel));}
+function firstTile(){var root=document.querySelector('ytm-watch');if(!root||!root.querySelectorAll)root=document;if(!root.querySelectorAll)return null;var ts=root.querySelectorAll('$RECOMMENDED');
+for(var i=0;i<ts.length;i++){if(!inside(ts[i],'#streamshell-live-chat'))return ts[i];}return null;}
+function description(){if(!document.querySelectorAll)return null;var ds=document.querySelectorAll('ytm-slim-video-metadata-section-renderer,ytm-slim-video-information-renderer,ytm-video-description-header-renderer,ytm-structured-description-content-renderer,ytm-watch [class*="description"],ytm-watch [class*="metadata"],[class*="slim-video-metadata"]');
+for(var i=0;i<ds.length;i++){if(!inside(ds[i],'$RECOMMENDED')&&!inside(ds[i],'#streamshell-live-chat'))return ds[i];}return null;}
+function before(a,b){return !!(a&&b&&a.compareDocumentPosition&&(a.compareDocumentPosition(b)&4));}
+function place(){var t=firstTile(),d=description();
+if(d&&(!t||before(d,t))){var el=d;while(el.parentElement&&el.parentElement!==document.body&&!hasItems(el.parentElement))el=el.parentElement;return {p:el.parentElement,n:el.nextSibling};}
+if(!t)return null;var e=t;while(e.parentElement&&e.parentElement!==document.body&&!e.parentElement.querySelector(PLAYER)&&e.parentElement.querySelector('$RECOMMENDED')===t)e=e.parentElement;
+return {p:e.parentElement,n:e};}
 function removeBox(){if(box&&box.parentElement)box.parentElement.removeChild(box);box=null;}
-function ensureBox(v){if(box&&box.isConnected&&box.getAttribute('data-v')===v)return;removeBox();var a=anchor();if(!a||!a.parentElement)return;
+// The card is checked every round: below a recommended video it is placed again.
+function misplaced(){var t=firstTile();return !!(t&&before(t,box));}
+function ensureBox(v){if(box&&box.isConnected&&box.getAttribute('data-v')===v){if(!misplaced())return;}removeBox();var a=place();if(!a||!a.p)return;
 box=document.createElement('div');box.setAttribute('data-v',v);box.id='streamshell-live-chat';
 box.style.cssText='margin:12px;border-radius:16px;overflow:hidden;border:1px solid '+(document.documentElement&&document.documentElement.hasAttribute&&document.documentElement.hasAttribute('dark')?'rgba(255,255,255,.14)':'rgba(0,0,0,.10)')+';background:inherit';
 var head=document.createElement('div');head.style.cssText='display:flex;align-items:center;justify-content:space-between;padding:12px 16px;font:600 15px Roboto,Arial,sans-serif;cursor:pointer';
@@ -471,7 +503,7 @@ head.appendChild(t);head.appendChild(arrow);
 var f=document.createElement('iframe');f.src='https://www.youtube.com/live_chat?v='+encodeURIComponent(v)+'&embed_domain='+location.hostname;
 f.setAttribute('title','Live chat');f.style.cssText='width:100%;height:420px;border:0;display:'+(open?'block':'none');
 head.addEventListener('click',function(){open=!open;f.style.display=open?'block':'none';arrow.textContent=open?'\u25B4':'\u25BE';});
-box.appendChild(head);box.appendChild(f);a.parentElement.insertBefore(box,a.nextSibling);}
+box.appendChild(head);box.appendChild(f);a.p.insertBefore(box,a.n);}
 function tick(){var v=vid();if(v!==lastV){lastV=v;live=null;removeBox();}if(!v)return;
 var l=isLive();if(l!==live){live=l;post(l?'1':'0');}
 if(l&&window.__ssChatInline!==false)ensureBox(v);else removeBox();}

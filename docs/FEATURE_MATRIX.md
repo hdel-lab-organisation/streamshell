@@ -1,6 +1,6 @@
 # Feature matrix
 
-"Tested" = automated JVM tests (Robolectric, including the WebView shadow for engine wiring). "On device" = verified on a real phone: **nothing yet** (no emulator available on the build machine; see `DEVICE_TEST_PLAN.md`).
+"Tested" = automated JVM tests (Robolectric, including the WebView shadow for engine wiring). "On device" = verified on a real phone by the user (from 0.7.3 on; earlier rows: not yet — no emulator on the build machine; see `DEVICE_TEST_PLAN.md`).
 
 | Feature | Implemented | Tested | On device |
 |---|---|---|---|
@@ -59,10 +59,14 @@
 | Subscriptions sync with complete/partial status and careful unsubscribe detection (0.7.0) | yes | unit | no |
 | Community post notifications | no (no reliable source) | – | – |
 | Android Auto adaptive navigation (side / bottom / menu, context buttons) (0.7.0) | yes | unit (placement, items) | no |
-| Fullscreen swipes kept from the page, picture settle check; instant double-tap jumps with ripple indicator (0.7.3) | yes | unit + page simulation | no |
-| Mini player re-measures the video; live chat keeps its swipes (0.7.3) | yes | unit + page simulation | no |
-| Bottom bar inside the loaded page, player tab links to the instance, closed mini player stays still, empty-page trace (0.7.4) | yes | unit + page simulation | no |
-| Background playback from fullscreen, feed waits for a cold-start video, quieter trace (0.7.5) | yes | unit + page simulation | no |
-| Settle check only while playing, live chat above new tiles, full media control row, two-part loading screen (0.7.6) | yes | unit + UI + page simulation | no |
+| Fullscreen swipes kept from the page, picture settle check; instant double-tap jumps with ripple indicator (0.7.3) | yes | unit + page simulation | yes (user, 2026-11-22) |
+| Mini player re-measures the video; live chat keeps its swipes (0.7.3) | yes | unit + page simulation | yes (user, 2026-11-22) |
+| Bottom bar inside the loaded page, player tab links to the instance, closed mini player stays still, empty-page trace (0.7.4) | yes | unit + page simulation | yes (user, 0.8.0, 2026-11-29) |
+| Background playback from fullscreen, feed waits for a cold-start video, quieter trace (0.7.5) | yes | unit + page simulation | partly (user, 2026-11-29; fullscreen background and cold start not seen in a log) |
+| Settle check only while playing, live chat above new tiles, full media control row, two-part loading screen (0.7.6) | yes | unit + UI + page simulation | yes (user, 0.8.0, 2026-11-29) |
+| Live chat placement, early in-page fallback, same-quality skip, page nudge, Shorts loading screen (0.7.7) | yes | unit + UI + page simulation | yes (user, 0.8.0, 2026-11-29) |
+| Pause respected after ads, stale open checks dropped, Shorts swipes without loading screen (0.7.8) | yes | unit + UI + page simulation | yes (user, 0.8.0, 2026-11-29) |
+| Middle fullscreen swipe kept from YouTube, mini player touch guard, autonav stopped on close (0.8.1) | yes | unit + page simulation | yes (user, 2026-11-30) |
+| No-data recovery after ads, no quality request for Shorts, fullscreen size check (0.8.2) | yes | unit + page simulation | no |
 | Signed release build (com.streamshell) | yes | build | no |
 

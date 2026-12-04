@@ -15,8 +15,8 @@ android {
         applicationId = "com.streamshell"
         minSdk = 26
         targetSdk = 35
-        versionCode = 64
-        versionName = "0.7.6"
+        versionCode = 70
+        versionName = "0.8.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

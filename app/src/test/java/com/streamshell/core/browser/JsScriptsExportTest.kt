@@ -26,6 +26,10 @@ class JsScriptsExportTest {
         File(dir, "seekby.js").writeText(com.streamshell.core.media.MediaScripts.seekBy(10))
         File(dir, "settle.js").writeText(com.streamshell.core.media.MediaScripts.FULLSCREEN_SETTLE)
         File(dir, "watchready.js").writeText(com.streamshell.core.media.MediaScripts.watchReady("aaaaaaaaaaa"))
+        File(dir, "quality.js").writeText(com.streamshell.core.media.PlayerScripts.quality("hd1080"))
+        File(dir, "stopautonav.js").writeText(com.streamshell.core.media.MediaScripts.STOP_AUTONAV)
+        File(dir, "fssize.js").writeText(com.streamshell.core.media.MediaScripts.FULLSCREEN_SIZE)
+        File(dir, "nudge.js").writeText(com.streamshell.core.media.MediaScripts.NUDGE)
         File(dir, "playerlinks.js").writeText(YouTubePlayerLinks.FLAG + YouTubePlayerLinks.INSTALL)
         File(dir, "barswitch.js").writeText(BarNav.switchScript("https://m.youtube.com/feed/subscriptions"))
         // Further page scripts, exported for ESLint (tools/lint/static-analysis.sh).

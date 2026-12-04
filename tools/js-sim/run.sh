@@ -17,3 +17,7 @@ node tools/js-sim/release073.js app/build/js-sim/live.js app/build/js-sim/settle
 node tools/js-sim/release074.js app/build/js-sim/playerlinks.js app/build/js-sim/barswitch.js app/build/js-sim/extras.js app/build/js-sim/extras-trace.js app/build/js-sim/ads.js
 node tools/js-sim/release075.js app/build/js-sim/extras.js app/build/js-sim/extras-trace.js
 node tools/js-sim/release076.js app/build/js-sim/live.js app/build/js-sim/watchready.js
+node tools/js-sim/release077.js app/build/js-sim/live.js app/build/js-sim/quality.js app/build/js-sim/nudge.js
+node tools/js-sim/release078.js app/build/js-sim/autoplay.js
+node tools/js-sim/release081.js app/build/js-sim/stopautonav.js
+node tools/js-sim/release082.js app/build/js-sim/autoplay.js app/build/js-sim/fssize.js

@@ -426,6 +426,21 @@ class BrowserViewModel @Inject constructor(
                     }
                 }
         }
+        // 0.7.8: after a full load of a video page the page under the player is watched (and nudged) too — the same video
+        // loaded again gives no new "player ready" (log 2026-11-29 20:46:22–30: empty 7.5 s until touched).
+        // 0.8.0: only when a load has finished (loading → done), not on every change of address inside the page — that check
+        // came before the video and counted the previous video's page ("ready 9–34 ms").
+        viewModelScope.launch {
+            var wasLoading = false
+            engine.pages.map { p -> p[mediaTabId]?.let { it.loading to it.url } }.distinctUntilChanged().collect { lu ->
+                val (loading, url) = lu ?: return@collect
+                val finished = wasLoading && !loading
+                wasLoading = loading
+                val vid = com.streamshell.core.sponsor.SponsorBlockApi.videoIdOf(url)?.takeIf { com.streamshell.core.browser.PageKind.of(url) == "video" }
+                val waiting = pageReadyJob?.isActive == true || player.value.pageReadyVideoId == vid
+                if (finished && vid != null && !waiting) watchPageReady(mediaTabId, vid)
+            }
+        }
         // 0.7.4: YouTube player tabs send channel, search and list links to their instance.
         viewModelScope.launch {
             tabs.map { t -> t.tabs.filter { it.playerFor != null }.map { it.id }.toSet() }.distinctUntilChanged().collect { ids ->
@@ -982,6 +997,9 @@ class BrowserViewModel @Inject constructor(
         val id = miniTab.value ?: return
         appLog("mini player closed (X)")
         engine.pauseMedia(id)
+        // 0.8.1: a video that had ended goes on to YouTube's next one by itself after its countdown — the closed, hidden
+        // tab opened another video 9 s later (log 2026-11-30 18:55:17–26). The countdown is stopped.
+        engine.run(id, com.streamshell.core.media.MediaScripts.STOP_AUTONAV) { r -> if (r?.contains("stopped") == true) appLog("closed video had ended: YouTube's next-video countdown stopped") }
         // Pending in-page switches must not bring the closed video back (log 2026-11-05 07:10:27, 07:22:17).
         engine.cancelPendingOpens()
         closedVideo = com.streamshell.core.sponsor.SponsorBlockApi.videoIdOf(engine.pages.value[id]?.url) to System.currentTimeMillis()
@@ -1178,7 +1196,9 @@ class BrowserViewModel @Inject constructor(
 
     private fun applyPlayerSettings() {
         val st = settings.value
-        if (com.streamshell.core.browser.YouTubeSite.isYouTube(UrlHosts.hostOf(mediaUrl())) && !loweredQuality) {
+        // 0.8.2: not for Shorts — they start lower, and the request made 6 of 27 start again 0.3 s in (log 2026-12-04).
+        val shorts = com.streamshell.core.browser.PageKind.of(mediaUrl()) == "shorts"
+        if (com.streamshell.core.browser.YouTubeSite.isYouTube(UrlHosts.hostOf(mediaUrl())) && !loweredQuality && !shorts) {
             val q = preferredQuality()
             if (q != "auto") {
                 appLog("quality requested: $q")
@@ -1219,6 +1239,26 @@ class BrowserViewModel @Inject constructor(
         }
     }
 
+    private var sizeJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * Fullscreen began or the screen changed size in it (0.8.2): does YouTube's player cover the screen? On the unfolded
+     * phone it kept the smaller size of the page before — about 60 × 50 dp short, a dark band (log 2026-12-04 18:48:55).
+     * Checked now and 1 s later; if short, the page works its size out again.
+     */
+    fun fullscreenSizeCheck() {
+        val tab = mediaTabId
+        sizeJob?.cancel()
+        sizeJob = viewModelScope.launch {
+            repeat(2) {
+                engine.run(tab, com.streamshell.core.media.MediaScripts.FULLSCREEN_SIZE) { r ->
+                    com.streamshell.core.media.MediaScripts.parseSize(r)?.let { appLog("fullscreen: player $it, resized") }
+                }
+                delay(com.streamshell.core.media.MediaPolicy.SIZE_RECHECK_MS)
+            }
+        }
+    }
+
     private var pageReadyJob: kotlinx.coroutines.Job? = null
 
     /** Waits until YouTube has drawn the page under the player for [vid], at most [com.streamshell.core.browser.PlayerOpen.PAGE_READY_MAX_MS] (0.7.6). */
@@ -1228,7 +1268,13 @@ class BrowserViewModel @Inject constructor(
         pageReadyJob = viewModelScope.launch {
             val start = android.os.SystemClock.uptimeMillis()
             var ready = false
+            var nudged = false
             while (android.os.SystemClock.uptimeMillis() - start < com.streamshell.core.browser.PlayerOpen.PAGE_READY_MAX_MS) {
+                if (!nudged && android.os.SystemClock.uptimeMillis() - start >= com.streamshell.core.browser.PlayerOpen.NUDGE_AFTER_MS) {
+                    nudged = true
+                    appLog("page under the player still empty, nudged")
+                    engine.run(tab, com.streamshell.core.media.MediaScripts.NUDGE)
+                }
                 val r = kotlinx.coroutines.CompletableDeferred<String?>()
                 engine.run(tab, com.streamshell.core.media.MediaScripts.watchReady(vid)) { r.complete(it) }
                 if (kotlinx.coroutines.withTimeoutOrNull(1000) { r.await() }?.contains("ready") == true) {
@@ -1238,7 +1284,13 @@ class BrowserViewModel @Inject constructor(
                 delay(com.streamshell.core.browser.PlayerOpen.PAGE_READY_POLL_MS)
             }
             val ms = android.os.SystemClock.uptimeMillis() - start
-            appLog(if (ready) "page under the player ready $ms ms after the video" else "page under the player not drawn after $ms ms, loading screen off")
+            appLog(
+                if (ready) {
+                    "page under the player ready $ms ms after the video" + if (nudged) " (after the nudge)" else ""
+                } else {
+                    "page under the player not drawn after $ms ms, loading screen off"
+                }
+            )
             player.update { if (it.readyVideoId == vid) it.copy(pageReadyVideoId = vid) else it }
         }
     }
@@ -1253,7 +1305,8 @@ class BrowserViewModel @Inject constructor(
         val yt = com.streamshell.core.browser.YouTubeSite.isYouTube(UrlHosts.hostOf(mediaUrl()))
         if (!yt) return
         appLog("player ready: $vid (loading picture off)")
-        watchPageReady(tab, vid)
+        // A Short has no page under its player (0.7.7).
+        if (com.streamshell.core.browser.PageKind.of(mediaUrl()) != "shorts") watchPageReady(tab, vid)
         releaseFeed("the video plays")
         readyAt = System.currentTimeMillis() to tab
         // Only a recent tap counts; an older one belongs to an open that never played in this tab (0.7.1).
@@ -1914,8 +1967,11 @@ class BrowserViewModel @Inject constructor(
             appLog("open video: $vid was just closed with X, not opened again")
             return
         }
-// 0.7.6: the same video opened again must not end the loading screen at once (its ID was still "ready").
+        // 0.7.6: the same video opened again must not end the loading screen at once (its ID was still "ready").
+        // 0.8.0: and it is a new start — it was "handled" already, so no "player ready" came: the loading screen stayed 4.5 s
+        // and the next start was measured from this tap (log 2026-11-29 21:23:04, "worst 10771 ms").
         player.update { it.copy(readyVideoId = "", pageReadyVideoId = "") }
+        handledKey = null
         engine.pauseMedia(tabId)
         val existing = TabsReducer.playerTabOf(s, tabId)
         val pid = existing?.id ?: run {
@@ -2047,6 +2103,9 @@ class BrowserViewModel @Inject constructor(
             if (loggedVideo[tabId] != vid) {
                 loggedVideo[tabId] = vid
                 appLog("tab $tabId opened video $vid")
+                // 0.7.8: a video changed inside the page (next Short, a recommendation in the player) is confirmed by a few
+                // quick checks, not the next 1.5 s one — the Short's picture stayed covered for 1 s while its sound played.
+                if (tabId == mediaTabId) probeSoon()
             }
         }
         val tab = tabs.value.tabs.firstOrNull { it.id == tabId }
